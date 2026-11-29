@@ -74,7 +74,7 @@ Use `POST /chat` as the example route and connect it to the Lambda integration c
 
 ## Step 3. Configure CORS for Both APIs
 
-If the website and the API use different origins, set **Allow origins** to the website's current origin — for example, the HTTPS address users open through CloudFront. Allow the `POST` method and the `Content-Type` header so the browser can send JSON. If the application sends a token, also allow the `Authorization` header and verify the authorizer matches the project's authentication mechanism. When CORS is enabled on an HTTP API, API Gateway handles the `OPTIONS` preflight and returns the CORS headers as configured on the API. [AWS guide to CORS for HTTP APIs](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-cors.html).
+If the website and the API use different origins, set **Allow origins** to the website's current origin. For example, the HTTPS address users open through CloudFront. Allow the `POST` method and the `Content-Type` header so the browser can send JSON. If the application sends a token, also allow the `Authorization` header and verify the authorizer matches the project's authentication mechanism. When CORS is enabled on an HTTP API, API Gateway handles the `OPTIONS` preflight and returns the CORS headers as configured on the API. [AWS guide to CORS for HTTP APIs](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-cors.html).
 
 For the first test, use the invoke URL from **Stages** and the actual route path. If access logging is enabled for the stage, configure the log to include the API Gateway request ID, route, and status code. The `request_id` field in the response body comes from Lambda and is used to look up the function log. [AWS HTTP API access logging](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-logging.html).
 
@@ -87,8 +87,8 @@ For the first test, use the invoke URL from **Stages** and the actual route path
 Because RakiBookery is a small-scale demo project (ECS Fargate running 1 task, Lambda at 128–256 MB), rate limits should be set to prevent unexpected costs and protect Lambda from being invoked excessively during testing.
 
 API Gateway HTTP APIs support throttling at two levels:
-- **Stage-level** — limits the total traffic entering the stage.
-- **Route-level** — limits a specific route individually (takes precedence over stage-level when both are set).
+- **Stage-level:** limits the total traffic entering the stage.
+- **Route-level:** limits a specific route individually (takes precedence over stage-level when both are set).
 
 ### 4.1. Configure Stage-Level Throttling
 
@@ -121,13 +121,110 @@ done
 wait
 ```
 
-Once the burst limit is exceeded, some requests will return `429`. This is the expected behavior — it confirms throttling is active.
+Once the burst limit is exceeded, some requests will return `429`. This is the expected behavior, it confirms throttling is active.
 
 ---
 
-## Step 5. Test from API to Browser
+## Step 5. Integrate the APIs into the website
 
-### 5.1. Test the Chatbot API
+The RakiBookery website is a PHP application that reads the addresses of both APIs from the environment variables `AI_API_URL` (chatbot) and `NOTIFY_API_URL` (SNS notifications). The two APIs are integrated in different ways:
+
+| API | Caller | Related files | CORS needed? |
+| :--- | :--- | :--- | :--- |
+| AI Chatbot | The browser calls API Gateway directly (production) | `app/views/client/head.php`, `public/assets/client/js/chat-bubble.js` | Yes (configured in Step 3) |
+| SNS notifications | The PHP server calls API Gateway | `app/services/SnsService.php` | No |
+
+### 5.1. Declare the environment variables
+
+Copy the Invoke URL of each API (**API Gateway → select the API → Stages**), append the route path, and put the values in the `.env` file at the project root:
+
+```dotenv
+# Chatbot API (API Gateway → Lambda → Bedrock)
+AI_API_URL=https://<chatbot-api-id>.execute-api.ap-southeast-1.amazonaws.com/chat
+
+# Notification API (API Gateway → Lambda → SNS)
+NOTIFY_API_URL=https://<sns-api-id>.execute-api.ap-southeast-1.amazonaws.com/notify
+```
+
+If you use a named stage (for example `dev`), the URL includes the stage name, such as `.../dev/chat`. With the `$default` stage, there is no stage name in the path.
+
+`public/index.php` loads the `.env` file with `loadEnv()`. This function only sets variables that do not already exist, so **system environment variables take precedence over `.env`**. When running on ECS Fargate, you therefore declare `AI_API_URL` and `NOTIFY_API_URL` in the container's **Environment** section of the Task Definition, and you do not need to bake a `.env` file into the image.
+
+> Do not commit `.env` to GitHub. Commit only `.env.example`.
+
+### 5.2. Integrate the Chatbot API
+
+**a) The page receives the API address.** In `head.php`, PHP passes the address to JavaScript through `window.RAKI_CHAT_API`:
+
+```php
+window.RAKI_CHAT_API = <?php echo json_encode(
+    env('APP_ENV', 'production') === 'local'
+        ? '/api/chat'
+        : env('AI_API_URL', '')
+); ?>;
+```
+
+This gives the website two modes:
+- **Production** (`APP_ENV` is not `local`): the browser calls `AI_API_URL` directly, so the CORS configuration from Step 3 must allow the exact origin of the website (the CloudFront domain).
+- **Local** (`APP_ENV=local`): the browser calls `/api/chat` on the PHP server itself. The proxy route in `routes/routes.php` receives the request and forwards it to `AI_API_URL` with cURL. This avoids CORS errors during development on `localhost`.
+
+**b) The chat widget sends the question.** `chat-bubble.js` reads `window.RAKI_CHAT_API` and sends a `POST` request with a JSON body:
+
+```js
+const payload = {
+    prompt: message,
+    history: conversationHistory.slice(-10) // up to the 10 most recent turns
+};
+
+const response = await fetch(API_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+});
+```
+
+The widget reads the reply from the `answer` field of the response (it also accepts `reply`, `message` and `text`), so it matches the `{ "answer": "...", "request_id": "..." }` format returned by the chatbot Lambda in the old Step 5.1.
+
+Notes:
+- Besides `prompt`, the website also sends `history` so the chatbot can keep context. Check that the chatbot Lambda handler reads or ignores this field without returning an error.
+- In `chat-bubble.js`, the `API_ENDPOINT` constant has a hard-coded fallback URL (`.../dev/chat`). When `AI_API_URL` is empty, the widget silently calls that old API. It is better to remove this fallback so a configuration error shows up clearly.
+- To run locally, add `APP_ENV=local` to `.env`. This variable is not yet in `.env.example`.
+
+### 5.3. Integrate the SNS notification API
+
+The `SnsService` class (`app/services/SnsService.php`) reads `NOTIFY_API_URL` and sends a JSON `POST` of `{ "subject": "...", "message": "..." }` using cURL (5-second timeout). This is exactly the payload the SNS Lambda handles in section 5.5.3. If `NOTIFY_API_URL` is empty, the class skips sending so the application does not break. If the call fails, it only writes to `error_log`.
+
+The website calls `SnsService` in three places:
+
+| Event | File | Call |
+| :--- | :--- | :--- |
+| PayPal payment succeeds | `PayPalController.php` | `notifyNewOrder($orderId, $total, 'PayPal')` |
+| COD order placed | `OrderController.php` | `notifyNewOrder($orderId, $total, 'COD')` |
+| Admin changes order status | `OrderController.php` | `notifyStatusChanged($orderId, $status)` |
+
+Example in `OrderController`:
+
+```php
+// Send an SNS notification to the admin
+$this->snsService->notifyNewOrder($orderId, $totalAmount, 'COD');
+```
+
+Note: `SnsService` treats any status code other than `200` as a failure and logs it. The SNS Lambda must therefore return HTTP `200` on success, as verified with Postman in Step 6.2.
+
+### 5.4. Redeploy and review the configuration
+
+Rebuild the image and deploy the new version (on ECS: update the Task Definition and choose **Force new deployment**) so the application picks up the new environment variables.
+
+Before moving on to testing, double-check the following:
+- **Allow origins** (Step 3) matches the website address exactly, including the protocol and domain, with no trailing `/`.
+- `AI_API_URL` and `NOTIFY_API_URL` use the correct routes (`/chat`, `/notify`) and the correct stage name.
+- Use **View Source** on the page to confirm that `window.RAKI_CHAT_API` prints the correct API address.
+
+---
+
+## Step 6. Test from API to Browser
+
+### 6.1. Test the Chatbot API
 
 Send a `POST` request to the `/chat` route with the following body:
 
@@ -155,7 +252,7 @@ After testing with an API client, send the same question from the browser. Compa
 
 ![Chatbot API](../../../images/5-Workshop/5.5-Serverless/5.5.4-API-Gateway/chatbot-api-web-030419.png)
 
-### 5.2. Test the SNS API
+### 6.2. Test the SNS API
 
 1. Open **Postman** and create a new request with the `POST` method.
 2. Paste the **Invoke URL** of the SNS API Gateway plus the route path (e.g. `https://612gc3jaoe.execute-api.ap-southeast-1.amazonaws.com/notify`).
