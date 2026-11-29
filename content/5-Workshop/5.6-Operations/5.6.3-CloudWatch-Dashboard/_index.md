@@ -96,7 +96,7 @@ After completing this section, the system will meet the following requirements:
 
 1. Open the Dashboard, select the newly created `raki-operational-dashboard`, and click **Add widget**.
 
-[Figure 71.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.3-CloudWatch-Dashboard/image071.png)
+![CloudWatch dashboard before adding the S3 widget](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.3-CloudWatch-Dashboard/image071.png)
 
 2. Select Data type: **Metrics**, Preferred experience: **Metrics Console**
 
@@ -104,21 +104,19 @@ After completing this section, the system will meet the following requirements:
 
 4. Select **CloudWatch Metrics**, then click **Next**.
 
-[Figure 68.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.3-CloudWatch-Dashboard/image068.png)
+![Choose a line chart in the Add widget dialog](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.3-CloudWatch-Dashboard/Screenshot%202026-11-25%20162340.png)
 
 5. In the **Browse** window, select the **S3** namespace, then select the Bucket to monitor.
-
-[Figure 73.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.3-CloudWatch-Dashboard/image073.png)
 
 4. Select the Storage Metrics of the `raki-frontend-dev` and `raki-logs` Buckets:
    - **BucketSizeBytes**
    - **NumberOfObjects**
 
-[Figure 73.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.3-CloudWatch-Dashboard/image073.png)
+![Select BucketSizeBytes and NumberOfObjects for the S3 buckets](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.3-CloudWatch-Dashboard/image073.png)
 
 5. Enter an appropriate Widget name and click **Create widget**.
 
-[Figure 75.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.3-CloudWatch-Dashboard/image075.png)
+![CloudWatch chart showing the number of S3 objects](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.3-CloudWatch-Dashboard/image075.png)
 
 ---
 

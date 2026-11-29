@@ -112,12 +112,6 @@ It can be used to:
 5. If the query needs to be reused, select **Save query**.
 6. Enter a query name and save it.
 
-![Figure 105.](/images/5-Workshop/5.5-Raki-Operations/image105.png)
-
-![Figure 107.](/images/5-Workshop/5.5-Raki-Operations/image107.png)
-
-![Figure 108.](/images/5-Workshop/5.5-Raki-Operations/image108.png)
-
 ---
 
 #### Step 5. Configure VPC Flow Logs
@@ -127,8 +121,6 @@ VPC Flow Logs record all network traffic entering and leaving the VPC, supportin
 1. Navigate to the **Amazon VPC** service.
 2. Select **Your VPCs**.
 3. Select the VPC used by the system.
-
-![Figure 98.](/images/5-Workshop/5.5-Raki-Operations/image098.png)
 
 4. Select the **Flow logs** tab.
 5. Click **Create flow log**.
@@ -140,16 +132,6 @@ VPC Flow Logs record all network traffic entering and leaving the VPC, supportin
 - **IAM Role:** Select a Role with permission to write Logs to CloudWatch
 
 7. Click **Create flow log** to complete the configuration.
-
-![Figure 99.](/images/5-Workshop/5.5-Raki-Operations/image099.png)
-
-![Figure 100.](/images/5-Workshop/5.5-Raki-Operations/image100.png)
-
-![Figure 101.](/images/5-Workshop/5.5-Raki-Operations/image101.png)
-
-![Figure 102.](/images/5-Workshop/5.5-Raki-Operations/image102.png)
-
-![Figure 103.](/images/5-Workshop/5.5-Raki-Operations/image103.png)
 
 ---
 

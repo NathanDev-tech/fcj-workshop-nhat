@@ -114,12 +114,6 @@ Có thể sử dụng để:
 5. Nếu cần sử dụng lại, chọn **Save query**.
 6. Đặt tên truy vấn và lưu lại.
 
-![Hình 105.](/images/5-Workshop/5.5-Raki-Operations/image105.png)
-
-![Hình 107.](/images/5-Workshop/5.5-Raki-Operations/image107.png)
-
-![Hình 108.](/images/5-Workshop/5.5-Raki-Operations/image108.png)
-
 ---
 
 #### Bước 5. Cấu hình VPC Flow Logs
@@ -129,8 +123,6 @@ VPC Flow Logs giúp ghi nhận toàn bộ lưu lượng mạng đi vào và đi 
 1. Truy cập dịch vụ **Amazon VPC**.
 2. Chọn **Your VPCs**.
 3. Chọn VPC của hệ thống.
-
-![Hình 98.](/images/5-Workshop/5.5-Raki-Operations/image098.png)
 
 4. Chọn tab **Flow logs**.
 5. Nhấn **Create flow log**.
@@ -144,17 +136,7 @@ VPC Flow Logs giúp ghi nhận toàn bộ lưu lượng mạng đi vào và đi 
 
 7. Nhấn **Create flow log** để hoàn tất.
 
-![Hình 99.](/images/5-Workshop/5.5-Raki-Operations/image099.png)
 
-![Hình 100.](/images/5-Workshop/5.5-Raki-Operations/image100.png)
-
-
-![Hình 101.](/images/5-Workshop/5.5-Raki-Operations/image101.png)
-
-![Hình 102.](/images/5-Workshop/5.5-Raki-Operations/image102.png)
-
-
-![Hình 103.](/images/5-Workshop/5.5-Raki-Operations/image103.png)
 
 ---
 

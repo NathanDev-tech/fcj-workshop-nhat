@@ -24,11 +24,11 @@ Mở **AWS Billing and Cost Management Console** → chọn **Budgets** và ch�
 
 ![image045.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image045.jpg)
 
-![image046.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image046.jpg)
+![Chọn loại Cost budget](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image046.png)
 
-![image047.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image047.jpg)
+![Đặt ngân sách định kỳ hằng tháng](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image047.png)
 
-![image048.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image049.jpg)
+![Nhập mức ngân sách cố định 40 USD mỗi tháng](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image048.png)
 
 ### 5.5.4.2. Cấu hình Phạm vi Ngân sách (Budget Scope) và Thẻ Tag
 
@@ -43,8 +43,6 @@ Mở **AWS Billing and Cost Management Console** → chọn **Budgets** và ch�
 - **Key:** `Project` | **Value - optional:** `RakiBookery`
 - **Key:** `ManagedBy` | **Value - optional:** `CloudFormation`
 
-![image046.jpg](/images/5-Workshop/5.5-Raki-Operations/image046.jpg)
-
 ### 5.5.4.3. Thiết lập Cảnh báo (Alerts) và Kiểm tra Trang Chi tiết Ngân sách
 
 Mở **Budgets** → chọn `raki-monthly-budget` để xem thông tin chi tiết và kiểm tra trạng thái **Budget health** cũng như cấu hình các ngưỡng cảnh báo (**Alerts**):
@@ -56,5 +54,3 @@ Mở **Budgets** → chọn `raki-monthly-budget` để xem thông tin chi tiế
 - **Actual cost > 50%:** Kích hoạt cảnh báo khi chi phí thực tế vượt quá **50%** ($20.00) so với ngân sách $40.00.
 - **Actual cost > 70%:** Kích hoạt cảnh báo khi chi phí thực tế vượt quá **70%** ($28.00) so với ngân sách $40.00.
 - **Forecasted cost > 90%:** Kích hoạt cảnh báo dự báo khi chi phí ước tính đến cuối tháng vượt quá **90%** ($36.00) so với ngân sách $40.00.
-
-![image047.jpg](/images/5-Workshop/5.5-Raki-Operations/image047.jpg)

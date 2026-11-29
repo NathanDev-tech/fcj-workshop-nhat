@@ -98,7 +98,7 @@ Sau khi hoàn thành phần này, hệ thống sẽ đáp ứng các yêu cầu 
 
 1. Truy cập Dashboard, chọn Dashboard `raki-operational-dashboard` vừa mới tạo, chọn **Add widget**.
 
-[Hình 71.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.3-CloudWatch-Dashboard/image071.png)
+![CloudWatch Dashboard trước khi thêm widget S3](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.3-CloudWatch-Dashboard/image071.png)
 
 2. Chọn Data type: **Metrics**, Preferred experience: **Metrics Console**
 
@@ -106,21 +106,19 @@ Sau khi hoàn thành phần này, hệ thống sẽ đáp ứng các yêu cầu 
 
 4. Chọn **CloudWatch Metrics**, nhấn **Next**
 
-[Hình 68.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.3-CloudWatch-Dashboard/image068.png)
+![Chọn biểu đồ đường trong cửa sổ Add widget](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.3-CloudWatch-Dashboard/Screenshot%202026-11-25%20162340.png)
 
 5. Trong cửa sổ **Browse**, chọn namespace **S3**, sau đó chọn Bucket cần theo dõi.
-
-[Hình 73.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.3-CloudWatch-Dashboard/image073.png)
 
 4. Chọn các Storage Metrics của Bucket `raki-frontend-dev` và `raki-logs`:
    - **BucketSizeBytes**
    - **NumberOfObjects**
 
-[Hình 73.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.3-CloudWatch-Dashboard/image073.png)
+![Chọn BucketSizeBytes và NumberOfObjects cho các bucket S3](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.3-CloudWatch-Dashboard/image073.png)
 
 5. Đặt tên Widget phù hợp, nhấn **Create widget**.
 
-[Hình 75.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.3-CloudWatch-Dashboard/image075.png)
+![Biểu đồ CloudWatch hiển thị số lượng đối tượng trên S3](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.3-CloudWatch-Dashboard/image075.png)
 
 ---
 
