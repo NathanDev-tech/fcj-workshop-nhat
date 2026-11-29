@@ -93,30 +93,31 @@ To allow ECS containers to send Logs directly to CloudWatch, configure the **Log
 
 ---
 
-#### Step 4. Query Logs Using CloudWatch Logs Insights
+#### Step 4. Query Logs Using CloudWatch Log Analytics
 
-CloudWatch Logs Insights allows Logs to be searched, aggregated, and analyzed in real time.
+AWS CloudWatch has introduced a new unified interface — **Log Analytics** — which replaces the standalone **Logs Insights** experience. Log Analytics consolidates three capabilities in one place: log querying (Logs Insights), real-time log streaming (Live Tail), and top-contributor analysis (Contributor Insights).
 
-1. Navigate to **CloudWatch → Logs Insights**.
-2. Select the Log Group to analyze.
-3. Enter a Logs Insights query or use a previously saved query.
-4. Click **Run query** to execute the query.
+1. Open the **CloudWatch Console**.
+2. In the left navigation pane, select **Logs → Log Analytics**.
+3. Under **Log groups**, select the Log Group to analyze (for example: `/ecs/rakibookery-prod`).
+4. In the **Query** tab, enter a query or select a previously saved query from **Saved queries**.
+5. Set the time range to analyze using the selector in the top-right corner.
+6. Click **Run query** to execute.
 
-It can be used to:
-- Find Log records containing Exceptions.
+Common queries you can run:
+- Find log records containing Exceptions.
 - Count the number of Errors over time.
 - Find HTTP Status Code 500.
 - Analyze Requests with long processing times.
 - Find the IP addresses with the highest number of Requests.
 
-5. If the query needs to be reused, select **Save query**.
-6. Enter a query name and save it.
+7. To reuse a query, click **Save query**, enter a name, and save it.
 
-![Figure 105.](/images/5-Workshop/5.5-Raki-Operations/image105.png)
+> **Note:** If **Log Analytics** does not appear in the navigation menu, check whether the account has opted in. You can still access **Logs Insights** as before and switch to Log Analytics at any time.
 
-![Figure 107.](/images/5-Workshop/5.5-Raki-Operations/image107.png)
+![Figure 86.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/image086.png)
 
-![Figure 108.](/images/5-Workshop/5.5-Raki-Operations/image108.png)
+![Figure 85.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/image085.png)
 
 ---
 
@@ -128,7 +129,8 @@ VPC Flow Logs record all network traffic entering and leaving the VPC, supportin
 2. Select **Your VPCs**.
 3. Select the VPC used by the system.
 
-![Figure 98.](/images/5-Workshop/5.5-Raki-Operations/image098.png)
+![Figure 83.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/image083.png)
+
 
 4. Select the **Flow logs** tab.
 5. Click **Create flow log**.
@@ -141,31 +143,37 @@ VPC Flow Logs record all network traffic entering and leaving the VPC, supportin
 
 7. Click **Create flow log** to complete the configuration.
 
-![Figure 99.](/images/5-Workshop/5.5-Raki-Operations/image099.png)
+![Figure 84.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/image084.png)
 
-![Figure 100.](/images/5-Workshop/5.5-Raki-Operations/image100.png)
-
-![Figure 101.](/images/5-Workshop/5.5-Raki-Operations/image101.png)
-
-![Figure 102.](/images/5-Workshop/5.5-Raki-Operations/image102.png)
-
-![Figure 103.](/images/5-Workshop/5.5-Raki-Operations/image103.png)
+![Figure 87.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/image087.png)
 
 ---
 
-#### Step 6. Verify Logs and Perform Queries
+#### Step 6. Verify Logs and Run Queries with Log Analytics
 
-After completing the configuration, verify the system's ability to collect and analyze Logs.
+After completing the configuration, verify the system's ability to collect and analyze Logs through the **Log Analytics** interface.
 
-1. Navigate to **CloudWatch → Logs Insights**.
-2. Select the application's Log Group.
-3. Execute the previously created queries.
-4. Check the results:
+1. Open the **CloudWatch Console** → select **Logs → Log Analytics** in the left navigation pane.
+2. Select the application's Log Group (for example: `/ecs/rakibookery-prod`).
+3. In the **Query** tab, enter the following query to view the 20 most recent log entries:
 
-- Logs are recorded completely.
-- Logs can be filtered by time range.
-- Queries return the expected data.
-- Logs can be searched by keywords or Log level.
+```
+fields @timestamp, @message
+| sort @timestamp desc
+| limit 20
+```
 
-5. Confirm that new Logs continue to be updated while the application is running.
-6. Complete the CloudWatch Logs and Log Insights configuration.
+> **Note:** Do not add a `SOURCE` line when running queries in the console — the log group and time range are already selected through the UI. `SOURCE` is only used when running queries via the AWS CLI or SDK.
+
+4. Select the time range to inspect using the selector in the top-right corner, then click **Run query**.
+5. Check the results:
+
+   - Logs are recorded completely.
+   - Logs can be filtered by time range.
+   - Queries return the expected data.
+   - Logs can be searched by keywords or Log level.
+
+![Figure 88.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/image088.png)
+
+6. Confirm that new Logs continue to be updated while the application is running.
+7. Complete the CloudWatch Logs and Log Analytics configuration.
