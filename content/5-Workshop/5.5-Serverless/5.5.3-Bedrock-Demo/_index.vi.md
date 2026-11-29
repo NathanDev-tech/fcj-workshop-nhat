@@ -110,8 +110,12 @@ aws bedrock-agent-runtime retrieve \
 ### Tạo hàm Lambda `rakibookery-assistant`
 
 1. Trong AWS Console, chuyển sang vùng **Asia Pacific (Singapore)** (`ap-southeast-1`). Mở **Lambda → Functions → Create function → Author from scratch**.
-2. Đặt **Function name** là `rakibookery-assistant`, chọn **Python 3.12** cho **Runtime** và **x86_64** cho **Architecture**.
-3. Mở **Change default execution role**, chọn **Use an existing role** rồi chọn `rakibookery-lambda-role`. Chọn **Create function**. Sau đó, vào **Configuration → Permissions** để đối chiếu role và các quyền Bedrock của hàm. [AWS về execution role của Lambda](https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html).
+2. Đặt **Function name** là `rakibookery-assistant`, chọn **AWS-managed runtimes** cho **Runtime source**, **Python 3.12** cho **Runtime** và **x86_64** cho **Architecture**.
+3. Trong **Additional settings**, mở **Custom execution role**, chọn `rakibookery-lambda-role` rồi chọn **Save**. Chọn **Create function**. Sau đó, vào **Configuration → Permissions** để đối chiếu role và các quyền Bedrock của hàm. [AWS về execution role của Lambda](https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html).
+
+![Tạo hàm rakibookery-assistant từ đầu với Python 3.12](../../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/lambda-create-function.png)
+
+![Chọn execution role có sẵn rakibookery-lambda-role](../../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/lambda-select-execution-role.png)
 
 ![Execution role và quyền Bedrock của hàm rakibookery-assistant](../../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/IAMRoleLambda.png)
 

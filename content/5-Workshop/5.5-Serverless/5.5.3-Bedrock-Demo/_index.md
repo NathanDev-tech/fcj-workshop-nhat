@@ -102,8 +102,12 @@ aws bedrock-agent-runtime retrieve \
 ### Create the Lambda function `rakibookery-assistant`
 
 1. In the AWS Console, switch to **Asia Pacific (Singapore)** (`ap-southeast-1`). Go to **Lambda → Functions → Create function → Author from scratch**.
-2. Set **Function name** to `rakibookery-assistant`, **Runtime** to **Python 3.12**, and **Architecture** to **x86_64**.
-3. Expand **Change default execution role**, select **Use an existing role**, and choose `rakibookery-lambda-role`. Choose **Create function**. Then open **Configuration → Permissions** to check the role and its Bedrock permissions. [AWS guide to Lambda execution roles](https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html).
+2. Set **Function name** to `rakibookery-assistant`, **Runtime source** to **AWS-managed runtimes**, **Runtime** to **Python 3.12**, and **Architecture** to **x86_64**.
+3. Under **Additional settings**, open **Custom execution role**, select `rakibookery-lambda-role`, and choose **Save**. Choose **Create function**. Then open **Configuration → Permissions** to check the role and its Bedrock permissions. [AWS guide to Lambda execution roles](https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html).
+
+![Create rakibookery-assistant from scratch with Python 3.12](../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/lambda-create-function.png)
+
+![Select the existing rakibookery-lambda-role](../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/lambda-select-execution-role.png)
 
 ![Execution role and Bedrock permissions for rakibookery-assistant](../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/IAMRoleLambda.png)
 
