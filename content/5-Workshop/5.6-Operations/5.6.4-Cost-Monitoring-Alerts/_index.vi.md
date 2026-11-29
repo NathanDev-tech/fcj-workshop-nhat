@@ -10,7 +10,7 @@ pre : " <b> 5.6.4 </b> "
 
 Mở **AWS Billing and Cost Management Console** → chọn **Budgets** và chọn **Create budget**, sau đó chọn loại **Cost budget** và thiết lập các thông số sau:
 
-**Budget name:** Nhập tên `raki-monthly-budget`.
+**Budget name:** Nhập tên `My-200$-budget`.
 
 **Period:** Chọn **Monthly** để theo dõi ngân sách theo chu kỳ từng tháng.
 
@@ -20,7 +20,7 @@ Mở **AWS Billing and Cost Management Console** → chọn **Budgets** và ch�
 
 **Budgeting method:** Chọn **Fixed** để theo dõi dựa trên một số tiền cố định hàng tháng.
 
-**Enter your budgeted amount ($):** Nhập `40.00` (đặt hạn mức ngân sách $40.00/tháng).
+**Enter your budgeted amount ($):** Nhập `200.00` (đặt hạn mức ngân sách $200.00/tháng).
 
 ![image045.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image045.jpg)
 
@@ -28,20 +28,22 @@ Mở **AWS Billing and Cost Management Console** → chọn **Budgets** và ch�
 
 ![Đặt ngân sách định kỳ hằng tháng](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image047.png)
 
-![Nhập mức ngân sách cố định 40 USD mỗi tháng](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image048.png)
+![image048.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image048.jpg)
 
 ### 5.5.4.2. Cấu hình Phạm vi Ngân sách (Budget Scope) và Thẻ Tag
 
-**Budget scope:** Chọn **Filter specific AWS cost dimensions** để lọc chi phí cho riêng dự án thay vì theo dõi toàn bộ tài khoản AWS.
+**Budget scope:** Chọn **All AWS services (Recommended)** để lọc chi phí theo dõi toàn bộ tài khoản AWS.
 
-**Filters:** Chọn lọc theo **Tag: Project included (1)** với giá trị `RakiBookery`.
+<!-- **Filters:** Chọn lọc theo **Tag: Project included (1)** với giá trị `RakiBookery`.
 
-**Advanced options:** Giữ **Aggregate costs by** là **Unblended costs**.
+**Advanced options:** Giữ **Aggregate costs by** là **Unblended costs**. -->
 
-**Tags (optional):** Khai báo các thẻ quản lý tài nguyên cho Budget:
+<!-- **Tags (optional):** Khai báo các thẻ quản lý tài nguyên cho Budget:
 
 - **Key:** `Project` | **Value - optional:** `RakiBookery`
-- **Key:** `ManagedBy` | **Value - optional:** `CloudFormation`
+- **Key:** `ManagedBy` | **Value - optional:** `CloudFormation` -->
+
+![image049.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image049.jpg)
 
 ### 5.5.4.3. Thiết lập Cảnh báo (Alerts) và Kiểm tra Trang Chi tiết Ngân sách
 
@@ -51,6 +53,20 @@ Mở **Budgets** → chọn `raki-monthly-budget` để xem thông tin chi tiế
 
 **Cấu hình 3 ngưỡng cảnh báo (Alerts):**
 
-- **Actual cost > 50%:** Kích hoạt cảnh báo khi chi phí thực tế vượt quá **50%** ($20.00) so với ngân sách $40.00.
-- **Actual cost > 70%:** Kích hoạt cảnh báo khi chi phí thực tế vượt quá **70%** ($28.00) so với ngân sách $40.00.
-- **Forecasted cost > 90%:** Kích hoạt cảnh báo dự báo khi chi phí ước tính đến cuối tháng vượt quá **90%** ($36.00) so với ngân sách $40.00.
+- **Actual cost > 12.5%:** Kích hoạt cảnh báo khi chi phí thực tế vượt quá **12.5%** ($25.00) so với ngân sách $200.00.
+
+![image050.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image050.jpg)
+
+- **Actual cost > 25%:** Kích hoạt cảnh báo khi chi phí thực tế vượt quá **25%** ($50.00) so với ngân sách $200.00.
+
+![image051.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image051.jpg)
+
+- **Actual cost > 50%:** Kích hoạt cảnh báo khi chi phí thực tế vượt quá **50%** ($100.00) so với ngân sách $200.00.
+
+![image052.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image052.jpg)
+
+- **Actual cost > 75%:** Kích hoạt cảnh báo khi chi phí thực tế vượt quá **75%** ($150.00) so với ngân sách $200.00.
+
+![image053.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image053.jpg)
+
+![image054.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image054.jpg)

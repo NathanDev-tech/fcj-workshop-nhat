@@ -96,24 +96,31 @@ hoặc
 
 ---
 
-#### Bước 4. Truy vấn Log bằng CloudWatch Logs Insights
+#### Bước 4. Truy vấn Log bằng CloudWatch Log Analytics
 
-CloudWatch Logs Insights cho phép tìm kiếm, thống kê và phân tích Log theo thời gian thực.
+AWS CloudWatch hiện đã cập nhật giao diện mới — **Log Analytics** — thay thế cho **Logs Insights** trước đây. Log Analytics gộp ba tính năng vào một nơi: truy vấn log (Logs Insights), xem log theo thời gian thực (Live Tail), và phân tích top contributor (Contributor Insights).
 
-1. Truy cập **CloudWatch → Logs Insights**.
-2. Chọn Log Group cần phân tích.
-3. Nhập truy vấn Log Insights hoặc sử dụng truy vấn đã lưu.
-4. Nhấn **Run query** để thực hiện truy vấn.
+1. Truy cập **CloudWatch Console**.
+2. Trong thanh điều hướng bên trái, chọn **Logs → Log Analytics**.
+3. Ở mục **Log groups**, chọn Log Group cần phân tích (ví dụ: `/ecs/rakibookery-prod`).
+4. Trong tab **Query**, nhập câu truy vấn hoặc chọn truy vấn đã lưu từ **Saved queries**.
+5. Chọn khoảng thời gian cần phân tích ở góc trên bên phải.
+6. Nhấn **Run query** để thực thi.
 
-Có thể sử dụng để:
+Một số truy vấn thường dùng:
 - Tìm các bản ghi chứa Exception.
 - Thống kê số lượng Error theo thời gian.
 - Tìm HTTP Status Code 500.
 - Phân tích Request có thời gian xử lý lớn.
 - Tìm các IP truy cập nhiều nhất.
-5. Nếu cần sử dụng lại, chọn **Save query**.
-6. Đặt tên truy vấn và lưu lại.
 
+7. Nếu cần sử dụng lại, nhấn **Save query**, đặt tên và lưu lại.
+
+> **Lưu ý:** Nếu không thấy **Log Analytics** trong menu, kiểm tra xem tài khoản đã opt-in chưa. Có thể vào **Logs Insights** như cũ và chuyển sang Log Analytics bất kỳ lúc nào.
+
+![Hình 86.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/image086.png)
+
+![Hình 85.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/image085.png)
 ---
 
 #### Bước 5. Cấu hình VPC Flow Logs
@@ -123,6 +130,9 @@ VPC Flow Logs giúp ghi nhận toàn bộ lưu lượng mạng đi vào và đi 
 1. Truy cập dịch vụ **Amazon VPC**.
 2. Chọn **Your VPCs**.
 3. Chọn VPC của hệ thống.
+
+![Hình 83.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/image083.png)
+
 
 4. Chọn tab **Flow logs**.
 5. Nhấn **Create flow log**.
@@ -136,23 +146,38 @@ VPC Flow Logs giúp ghi nhận toàn bộ lưu lượng mạng đi vào và đi 
 
 7. Nhấn **Create flow log** để hoàn tất.
 
+![Hình 84.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/image084.png)
 
+![Hình 87.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/image087.png)
 
 ---
 
-#### Bước 6. Kiểm tra Log và truy vấn
+#### Bước 6. Kiểm tra Log và thực hiện truy vấn bằng Log Analytics
 
-Sau khi hoàn tất cấu hình, tiến hành kiểm tra khả năng thu thập và phân tích Log của hệ thống.
+Sau khi hoàn tất cấu hình, kiểm tra khả năng thu thập và phân tích Log qua giao diện **Log Analytics**.
 
-1. Truy cập **CloudWatch → Logs Insights**.
-2. Chọn Log Group của ứng dụng.
-3. Thực hiện các truy vấn đã tạo.
-4. Kiểm tra kết quả:
+1. Truy cập **CloudWatch Console** → chọn **Logs → Log Analytics** trong thanh điều hướng bên trái.
+2. Chọn Log Group của ứng dụng (ví dụ: `/ecs/rakibookery-prod`).
+3. Trong tab **Query**, nhập truy vấn sau để xem 20 log gần nhất:
 
-- Log được ghi nhận đầy đủ.
-- Có thể lọc theo khoảng thời gian.
-- Truy vấn trả về đúng dữ liệu.
-- Có thể tìm kiếm theo từ khóa hoặc mức độ Log.
+```
+fields @timestamp, @message
+| sort @timestamp desc
+| limit 20
+```
 
-5. Xác nhận Log mới tiếp tục được cập nhật khi ứng dụng hoạt động.
-6. Hoàn tất cấu hình CloudWatch Logs và Log Insights.
+> **Lưu ý:** Không thêm dòng `SOURCE` khi chạy trên console — log group và time range đã được chọn trực tiếp trên UI. `SOURCE` chỉ dùng khi chạy qua AWS CLI hoặc SDK.
+
+4. Chọn khoảng thời gian cần kiểm tra ở góc trên bên phải, sau đó nhấn **Run query**.
+5. Kiểm tra kết quả:
+
+   - Log được ghi nhận đầy đủ.
+   - Có thể lọc theo khoảng thời gian.
+   - Truy vấn trả về đúng dữ liệu.
+   - Có thể tìm kiếm theo từ khóa hoặc mức độ Log.
+
+![Hình 88.](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/image088.png)
+
+6. Xác nhận Log mới tiếp tục được cập nhật khi ứng dụng hoạt động.
+7. Hoàn tất cấu hình CloudWatch Logs và Log Analytics.
+
