@@ -55,11 +55,58 @@ Prior to implementing this proposal, the RakiBookery project only existed as app
 
 #### Overall Architecture
 
-To be added
+![AWS Diagram](/fcj-workshop-nhat/images/5-Workshop/5.1-Workshop-overview/aws_diagram.jpg)
+The deployment architecture is built across two Availability Zones to improve high availability:
+
+* **Domain Name & Entry Protection (Edge & Security)**
+    * Users access the system via **Amazon Route 53** for domain name resolution.
+    * **AWS WAF** is placed in front of the distribution layer to filter traffic and protect the system against web vulnerabilities and cyberattacks.
+
+
+* **Frontend & Static Asset Distribution**
+    * Static content is hosted on **Amazon S3 (Static Web)** and globally distributed through **Amazon CloudFront** to reduce latency for users.
+
+
+* **API Processing & Compute Layer**
+    * API traffic from **Amazon CloudFront** is forwarded to the **Application Load Balancer (ALB)** located in the Public Subnets.
+    * The ALB routes API calls (**2.4 Route API Call**) to the application layer running inside an **Auto Scaling group** spanned across two Private Subnets in 2 AZs.
+    * The backend processing layer connects directly out to **Amazon S3 (Media)** via **VPC Endpoints** to execute file upload/fetch operations.
+
+
+* **Generative AI Integration (AI & RAG Architecture)**
+    * The system integrates AI capabilities using **Amazon Bedrock**.
+    * Knowledge queries are processed through the RAG Embeddings Query flow (**2.8**), connecting to **S3 Vector** and **KB Bucket (Knowledge Base)** to fetch vector knowledge data (**2.9 Fetch Vector Knowledge**).
+
+
+* **Database Layer**
+    * **Amazon RDS MySQL** is deployed in a Multi-AZ configuration across isolated Private Subnets.
+    * Data is continuously synchronized between the Primary Database and Standby Database (**2.6 Sync Replication**) to ensure fault tolerance and maintain high availability.
+
+
+* **CI/CD Pipeline & Automated Deployment**
+    * Developers push source code to **GitHub**.
+    * **GitHub Actions** securely authenticates with **AWS STS** via OIDC (**1.2 OIDC Auth**), builds the container image, and pushes it to **Amazon ECR** (**1.3 Push Image**).
+    * The process of pulling the image and automatically deploying the new version is managed and orchestrated via **Amazon API Gateway** (**1.4 Pull & Deploy**).
+
+
+* **Security, Identity & Infrastructure as Code**
+    * **AWS IAM** manages fine-grained access control for each resource.
+    * **AWS Secrets Manager** stores and manages sensitive credentials (API keys, DB credentials).
+    * **AWS CloudFormation** is used to automate, standardize, and manage the provisioning of all infrastructure as code (IaC).
+
+
+* **System Observability & Alerting**
+    * **Amazon CloudWatch** collects metrics and VPC Flow Logs (**3.1**).
+    * Logs are archived long-term to **Amazon S3 (Logs)** (**3.2 Archive Logs**).
+    * When issues or alerts are triggered, **Amazon SNS** automatically dispatches email notifications to the DevOps / EndUser team (**3.3 Send Alert**).
 
 #### Service Connection Architecture
 
-To be added
+![AWS Diagram](/fcj-workshop-nhat/images/5-Workshop/5.1-Workshop-overview/aws_diagram2.jpg)
+
+- Users access the application through the Internet Gateway and Application Load Balancer (ALB).
+- The frontend and backend are packaged into containers and run on Amazon ECS Fargate inside the ECS Cluster.
+- AWS Cloud Map is used for Service Discovery between containers in the ECS Cluster, allowing services to communicate internally without needing to update IP addresses when task revisions change.
 
 #### Architecture Components
 

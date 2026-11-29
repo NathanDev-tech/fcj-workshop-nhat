@@ -55,11 +55,52 @@ Trước khi triển khai đề xuất, dự án RakiBookery mới chỉ tồn t
 
 #### Kiến trúc tổng thể
 
-Cần bổ sung
+![AWS Diagram](/fcj-workshop-nhat/images/5-Workshop/5.1-Workshop-overview/aws_diagram.jpg)
+
+Kiến trúc triển khai được xây dựng trên hai Availability Zone để cải thiện tính sẵn sàng:
+
+* **Tên miền & Bảo vệ đầu vào (Edge & Security)**
+    * Người dùng truy cập thông qua **Amazon Route 53** để phân giải tên miền.
+    * **AWS WAF** được đặt trước lớp phân phối để lọc và bảo vệ hệ thống khỏi các lỗ hổng web và tấn công mạng.
+
+* **Phân phối Frontend & Tệp tĩnh**
+    * Nội dung tĩnh được lưu trữ trên **Amazon S3 (Static Web)** và phân phối toàn cầu thông qua **Amazon CloudFront** giúp giảm độ trễ truy cập cho người dùng.
+
+* **Xử lý API & Tính toán (Compute Layer)**
+    * Lưu lượng API từ **Amazon CloudFront** được chuyển tới **Application Load Balancer (ALB)** đặt tại Public Subnet.
+    * ALB điều hướng các API Call (**2.4 Route API Call**) tới lớp ứng dụng nằm trong **Auto Scaling group** trải dài trên hai Private Subnet của 2 AZ.
+    * Lớp xử lý backend kết nối trực tiếp ra bên ngoài với **Amazon S3 (Media)** qua **VPC Endpoints** để thực hiện các thao tác upload/fetch tệp.
+
+* **Tích hợp Trí tuệ nhân tạo (AI & RAG Architecture)**
+    * Hệ thống tích hợp khả năng AI thông qua **Amazon Bedrock**.
+    * Các truy vấn dữ liệu tri thức được thực hiện qua luồng RAG Embeddings Query (**2.8**) kết nối với **S3 Vector** và **KB Bucket (Knowledge Base)** để trích xuất dữ liệu vector tri thức (**2.9 Fetch Vector Knowledge**).
+
+* **Cơ sở dữ liệu (Database Layer)**
+    * **Amazon RDS MySQL** được triển khai theo mô hình Multi-AZ trên các Private Subnet độc lập.
+    * Dữ liệu được đồng bộ liên tục giữa Primary Database và Standby Database (**2.6 Sync Replication**) nhằm đảm bảo khả năng chịu lỗi và duy trì tính sẵn sàng của dữ liệu.
+
+* **Quy trình CI/CD & Triển khai tự động**
+    * Lập trình viên push mã nguồn lên **GitHub**.
+    * **GitHub Actions** tự động xác thực an toàn với **AWS STS** qua giao thức OIDC (**1.2 OIDC Auth**), tiến hành build container image và push lên **Amazon ECR** (**1.3 Push Image**).
+    * Quá trình pull image và tự động triển khai phiên bản mới được quản lý và phối hợp thông qua **Amazon API Gateway** (**1.4 Pull & Deploy**).
+
+* **Bảo mật, Quản trị & Hạ tầng dạng Mã (Security & Infrastructure)**
+    * **AWS IAM** phân quyền truy cập chi tiết cho từng tài nguyên.
+    * **AWS Secrets Manager** lưu trữ và quản lý các thông tin nhạy cảm (API keys, DB credentials).
+    * **AWS CloudFormation** được sử dụng để tự động hóa, chuẩn hóa việc khởi tạo và quản lý toàn bộ hạ tầng phần cứng/dịch vụ dạng mã (IaC).
+
+* **Giám sát & Cảnh báo (Observability)**
+    * **Amazon CloudWatch** thu thập metric và VPC Flow Logs (**3.1**).
+    * Log được chuyển về lưu trữ lâu dài trên **Amazon S3 (Logs)** (**3.2 Archive Logs**).
+    * Khi phát hiện sự cố hoặc cảnh báo, **Amazon SNS** tự động gửi thông báo email đến đội ngũ DevOps / EndUser (**3.3 Send Alert**).
 
 #### Kiến trúc kết nối dịch vụ
 
-Cần bổ sung
+![AWS Diagram](/fcj-workshop-nhat/images/5-Workshop/5.1-Workshop-overview/aws_diagram2.jpg)
+
+- Người dùng truy cập ứng dụng qua Internet Gateway và Application Load Balancer (ALB).
+- Frontend và backend được đóng gói thành container, vận hành bằng Amazon ECS Fargate trong ECS Cluster.
+- AWS Cloud Map được sử dụng để quản lý Service Discovery giữa các Container trong ECS Cluster, giúp các dịch vụ giao tiếp nội bộ mà không cần phải cập nhật lại IP khi cập nhật Task Revision mới.
 
 #### Các thành phần kiến trúc
 
