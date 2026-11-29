@@ -24,11 +24,11 @@ Open the **AWS Billing and Cost Management Console** → select **Budgets** and 
 
 ![image045.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image045.jpg)
 
-![image046.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image046.jpg)
+![Choose the Cost budget type](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image046.png)
 
-![image047.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image047.jpg)
+![Set a recurring monthly budget](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image047.png)
 
-![image048.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image049.jpg)
+![Enter the fixed monthly budget of $40](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image048.png)
 
 ### 5.5.4.2. Configure the Budget Scope and Tags
 
@@ -43,8 +43,6 @@ Open the **AWS Billing and Cost Management Console** → select **Budgets** and 
 - **Key:** `Project` | **Value - optional:** `RakiBookery`
 - **Key:** `ManagedBy` | **Value - optional:** `CloudFormation`
 
-![image046.jpg](/images/5-Workshop/5.5-Raki-Operations/image046.jpg)
-
 ### 5.5.4.3. Configure Alerts and Review Budget Details
 
 Open **Budgets** → select `raki-monthly-budget` to view the details and check **Budget health** as well as configure the alert thresholds (**Alerts**):
@@ -56,5 +54,3 @@ Open **Budgets** → select `raki-monthly-budget` to view the details and check 
 - **Actual cost > 50%:** Triggers an alert when actual spending exceeds **50%** ($20.00) of the $40.00 budget.
 - **Actual cost > 70%:** Triggers an alert when actual spending exceeds **70%** ($28.00) of the $40.00 budget.
 - **Forecasted cost > 90%:** Triggers a forecast alert when the estimated end-of-month cost exceeds **90%** ($36.00) of the $40.00 budget.
-
-![image047.jpg](/images/5-Workshop/5.5-Raki-Operations/image047.jpg)
