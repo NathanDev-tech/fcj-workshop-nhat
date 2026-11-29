@@ -19,6 +19,3 @@ pre: " <b> 1.20. </b> "
 | 6 |  | 18/12/2026 | 18/12/2026 |  |
 
 ### Week 20 Achievements:
-
-&emsp;◉ Monday:
-<br>&emsp;&emsp;○ 
