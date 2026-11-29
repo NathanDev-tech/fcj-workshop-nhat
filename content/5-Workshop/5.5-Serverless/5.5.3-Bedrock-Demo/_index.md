@@ -97,16 +97,32 @@ aws bedrock-agent-runtime retrieve \
    ![Trust policy that allows the Lambda service to assume the role](../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/IAMRoleTrust.png)
 
    ![Policies attached to the Lambda execution role](../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/IAMRolePremission.png)
-2. In **Permissions → Add permissions → Create inline policy → JSON**, use `config/lambda_policy.json` from the project package as a template. Check the ARNs for the current environment and save the policy after reviewing each permission. Use `bedrock:Retrieve` on the Knowledge Base ARN. Give `bedrock:InvokeModel` access to the Nova Micro inference profile and the foundation model in the profile's destination Regions. Use `bedrock:ApplyGuardrail` for the configured Guardrail and a cross-Region profile if one is in use. Use `secretsmanager:GetSecretValue` on the RDS secret ARN. Lambda uses credentials from its role to sign Bedrock requests with **SigV4**.
-3. In **Lambda → rakibookery-assistant → Configuration → Permissions**, check that **Execution role** points to this role. [AWS inference profile permissions](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html).
+2. In **Permissions → Add permissions → Create inline policy → JSON**, use `config/lambda_policy.json` from the project package as a template. Check the ARNs for the current environment and save the policy after reviewing each permission. Use `bedrock:Retrieve` on the Knowledge Base ARN. Give `bedrock:InvokeModel` access to the Nova Micro inference profile and the foundation model in the profile's destination Regions. Use `bedrock:ApplyGuardrail` for the configured Guardrail and a cross-Region profile if one is in use. Use `secretsmanager:GetSecretValue` on the RDS secret ARN. Lambda uses credentials from its role to sign Bedrock requests with **SigV4**. [AWS inference profile permissions](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html).
 
-   ![Execution role and Bedrock permissions for rakibookery-assistant](../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/IAMRoleLambda.png)
+### Create the Lambda function `rakibookery-assistant`
 
-### Upload the package and connect the Knowledge Base and Guardrail
+1. In the AWS Console, switch to **Asia Pacific (Singapore)** (`ap-southeast-1`). Go to **Lambda → Functions → Create function → Author from scratch**.
+2. Set **Function name** to `rakibookery-assistant`, **Runtime source** to **AWS-managed runtimes**, **Runtime** to **Python 3.12**, and **Architecture** to **x86_64**.
+3. Under **Additional settings**, open **Custom execution role**, select `rakibookery-lambda-role`, and choose **Save**. Choose **Create function**. Then open **Configuration → Permissions** to check the role and its Bedrock permissions. [AWS guide to Lambda execution roles](https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html).
 
-1. Open **Lambda → Functions → rakibookery-assistant**. To rebuild the setup, choose **Create function → Author from scratch**, enter `rakibookery-assistant`, select **Python 3.12**, and use the role from the previous step.
-2. In **Code**, choose **Upload from → .zip file** and upload the project `lambda.zip`. The package has `lambda_function.py`, `PyMySQL`, and `global-bundle.pem` at its root. In **Runtime settings → Edit**, set the handler to `lambda_function.lambda_handler`. [AWS Python Lambda ZIP package guide](https://docs.aws.amazon.com/lambda/latest/dg/python-package.html).
-3. Open **Configuration → Environment variables → Edit**. Enter the variables below and choose **Save**. Use the IDs and version from the console for your setup.
+![Create rakibookery-assistant from scratch with Python 3.12](../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/lambda-create-function.png)
+
+![Select the existing rakibookery-lambda-role](../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/lambda-select-execution-role.png)
+
+![Execution role and Bedrock permissions for rakibookery-assistant](../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/IAMRoleLambda.png)
+
+### Upload the handler and set the runtime
+
+1. Open the **Code** tab. Choose **Upload from → .zip file** and upload the project's `lambda.zip`. In this package, `lambda_function.py`, the `pymysql/` folder, and the RDS certificate `global-bundle.pem` are at the root of the ZIP archive. [AWS guide to Python deployment packages](https://docs.aws.amazon.com/lambda/latest/dg/python-package.html).
+2. Open **Runtime settings → Edit**. Set **Handler** to `lambda_function.lambda_handler` and choose **Save**. The first part is the Python file name without `.py`. The second part is the function Lambda runs when it receives an event.
+3. If the deployment package does not include PyMySQL, add the `rakibookery-pymysql` custom layer in **Code → Layers → Add a layer**. Select a version that matches Python 3.12 and x86_64. The screenshot shows this layer in our setup. [AWS guide to adding Lambda layers](https://docs.aws.amazon.com/lambda/latest/dg/adding-layers.html).
+4. Open **Configuration → General configuration → Edit** and increase **Timeout** from the default of 3 seconds. One request may check the input, retrieve data, call Nova Micro, and check the answer. After the test in Step 7, use the reported duration to review the timeout. [AWS guide to setting the Lambda timeout](https://docs.aws.amazon.com/lambda/latest/dg/configuration-timeout.html).
+
+![Python 3.12, x86_64, the Lambda handler, and the PyMySQL layer](../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/LambdaCode.png)
+
+### Connect Lambda to the Knowledge Base and Guardrail
+
+Open **Configuration → Environment variables → Edit**. Enter the variables below and choose **Save**. Use the Knowledge Base ID and Guardrail version from your setup. Step 5 adds the Nova Micro inference profile. Step 6 configures the VPC and its endpoints for the project's private subnets.
 
 ~~~dotenv
 KB_ENABLED=true
@@ -123,9 +139,11 @@ GUARDRAIL_REGION=ap-southeast-1
 
 ![Guardrail version in the Lambda environment variables](../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/06-guardrail-config.png)
 
-Lambda sends questions to the Knowledge Base with `managedSearchConfiguration` and filters by `document_type`. The `BOOK_KB_ENABLED=false` setting keeps the book suggestion flow on the RDS catalog. The handler calls `ApplyGuardrail` with `source=INPUT` before reading data. After building the response, it calls the API with `source=OUTPUT` to check the answer and the book list. [AWS ApplyGuardrail documentation](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ApplyGuardrail.html).
+### How the Lambda function calls Bedrock
 
-![Runtime settings in the Lambda code tab](../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/LambdaCode.png)
+1. `lambda_handler` reads the `prompt` field from the Lambda test event or from the JSON body sent by API Gateway. It calls `ApplyGuardrail` with `source=INPUT` before selecting a data source.
+2. For store information and website guides, `retrieve_kb` calls `Retrieve` on `bedrock-agent-runtime`. It gets up to six passages from the Managed Knowledge Base using `managedSearchConfiguration` and the `document_type=store_info` filter. With `BOOK_KB_ENABLED=false`, the book suggestion flow reads the RDS catalog.
+3. `call_nova` calls `Converse` on `bedrock-runtime` using the Nova Micro profile in Step 5. Lambda then calls `ApplyGuardrail` with `source=OUTPUT` to check the answer before returning JSON. Run the `WebsiteGuide` event in Step 7 to check this flow with the Knowledge Base. [AWS Retrieve documentation](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent-runtime_Retrieve.html) · [AWS Converse documentation](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html) · [AWS ApplyGuardrail documentation](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ApplyGuardrail.html).
 
 ## 5. Configure Nova Micro and the system prompts
 

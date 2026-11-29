@@ -13,6 +13,7 @@ aliases:
 After the local Lambda handler tests in section 5.5.3, our team needs an HTTPS address for the RakiBookery website to send user questions to the book assistant and to deliver order status notifications to the admin. API Gateway receives the request from the website, forwards the JSON body to Lambda, and returns the result to the interface. This allows the team to test the API call path independently before trying it in a browser.
 
 The system uses two **HTTP APIs** on API Gateway:
+
 - **Chatbot API Gateway:** receives questions from the interface and forwards them to the AI chatbot Lambda (integrated with Bedrock).
 - **SNS API Gateway:** receives notification requests and forwards them to the SNS-handling Lambda.
 
@@ -37,6 +38,7 @@ RakiBookery website ← HTTP response from API Gateway ← Lambda result
 ## Test Inputs and Access
 
 Prepare:
+
 - The AI chatbot Lambda function integrated with Bedrock.
 - The SNS notification Lambda function.
 - The RakiBookery website origin (typically the CloudFront domain).
@@ -87,6 +89,7 @@ For the first test, use the invoke URL from **Stages** and the actual route path
 Because RakiBookery is a small-scale demo project (ECS Fargate running 1 task, Lambda at 128–256 MB), rate limits should be set to prevent unexpected costs and protect Lambda from being invoked excessively during testing.
 
 API Gateway HTTP APIs support throttling at two levels:
+
 - **Stage-level:** limits the total traffic entering the stage.
 - **Route-level:** limits a specific route individually (takes precedence over stage-level when both are set).
 
@@ -165,6 +168,7 @@ window.RAKI_CHAT_API = <?php echo json_encode(
 ```
 
 This gives the website two modes:
+
 - **Production** (`APP_ENV` is not `local`): the browser calls `AI_API_URL` directly, so the CORS configuration from Step 3 must allow the exact origin of the website (the CloudFront domain).
 - **Local** (`APP_ENV=local`): the browser calls `/api/chat` on the PHP server itself. The proxy route in `routes/routes.php` receives the request and forwards it to `AI_API_URL` with cURL. This avoids CORS errors during development on `localhost`.
 
@@ -186,6 +190,7 @@ const response = await fetch(API_ENDPOINT, {
 The widget reads the reply from the `answer` field of the response (it also accepts `reply`, `message` and `text`), so it matches the `{ "answer": "...", "request_id": "..." }` format returned by the chatbot Lambda in the old Step 5.1.
 
 Notes:
+
 - Besides `prompt`, the website also sends `history` so the chatbot can keep context. Check that the chatbot Lambda handler reads or ignores this field without returning an error.
 - In `chat-bubble.js`, the `API_ENDPOINT` constant has a hard-coded fallback URL (`.../dev/chat`). When `AI_API_URL` is empty, the widget silently calls that old API. It is better to remove this fallback so a configuration error shows up clearly.
 - To run locally, add `APP_ENV=local` to `.env`. This variable is not yet in `.env.example`.
@@ -216,6 +221,7 @@ Note: `SnsService` treats any status code other than `200` as a failure and logs
 Rebuild the image and deploy the new version (on ECS: update the Task Definition and choose **Force new deployment**) so the application picks up the new environment variables.
 
 Before moving on to testing, double-check the following:
+
 - **Allow origins** (Step 3) matches the website address exactly, including the protocol and domain, with no trailing `/`.
 - `AI_API_URL` and `NOTIFY_API_URL` use the correct routes (`/chat`, `/notify`) and the correct stage name.
 - Use **View Source** on the page to confirm that `window.RAKI_CHAT_API` prints the correct API address.
@@ -236,17 +242,23 @@ Send a `POST` request to the `/chat` route with the following body:
 
 ![Chatbot API](../../../images/5-Workshop/5.5-Serverless/5.5.4-API-Gateway/chatbot-api-020024.png)
 
-- **Valid question.** Check the HTTP status code and JSON response body. When the handler successfully retrieves the information and generates a response, it should return `200` with an `answer` field and a `request_id`. For this question, compare the answer against the document in the Knowledge Base.
+#### Valid question
+
+Check the HTTP status code and JSON response body. When the handler successfully retrieves the information and generates a response, it should return `200` with an `answer` field and a `request_id`. For this question, compare the answer against the document in the Knowledge Base.
 
 ![Chatbot API](../../../images/5-Workshop/5.5-Serverless/5.5.4-API-Gateway/chatbot-api-020034.png)
 
-- **Test with Postman.** Open Postman and create a `POST` request to the API Gateway Invoke URL (with the route path, e.g. `/chat`). Set the `Content-Type: application/json` header and a JSON body containing a sample question. Send the request and verify the HTTP status code, JSON response body, and `request_id` field. Use the `request_id` to look up the Lambda function log as described in [section 5.6.5]({{< relref "/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/" >}}).
+#### Test with Postman
+
+Open Postman and create a `POST` request to the API Gateway Invoke URL (with the route path, e.g. `/chat`). Set the `Content-Type: application/json` header and a JSON body containing a sample question. Send the request and verify the HTTP status code, JSON response body, and `request_id` field. Use the `request_id` to look up the Lambda function log as described in [section 5.6.5]({{< relref "/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/" >}}).
 
 ![Chatbot API](../../../images/5-Workshop/5.5-Serverless/5.5.4-API-Gateway/chatbot-api-postman-023430.png)
 
 ![Chatbot API](../../../images/5-Workshop/5.5-Serverless/5.5.4-API-Gateway/chatbot-api-postman-023441.png)
 
-- **Test on the website.** Open the browser's **Network** panel and send a question from the interface. Verify the URL, method, HTTP status code, and the displayed content. Use the `request_id` in the response to cross-reference the Lambda log as described in [section 5.6.5]({{< relref "/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/" >}}).
+#### Test on the website
+
+Open the browser's **Network** panel and send a question from the interface. Verify the URL, method, HTTP status code, and the displayed content. Use the `request_id` in the response to cross-reference the Lambda log as described in [section 5.6.5]({{< relref "/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/" >}}).
 
 After testing with an API client, send the same question from the browser. Compare the JSON response with the answer displayed on the interface to validate the full path from the website to Lambda.
 
@@ -256,9 +268,7 @@ After testing with an API client, send the same question from the browser. Compa
 
 1. Open **Postman** and create a new request with the `POST` method.
 2. Paste the **Invoke URL** of the SNS API Gateway plus the route path (e.g. `https://612gc3jaoe.execute-api.ap-southeast-1.amazonaws.com/notify`).
-3. In the **Headers** tab, add:
-   - Key: `Content-Type`
-   - Value: `application/json`
+3. In the **Headers** tab, set `Content-Type` to `application/json`.
 
 In the **Body** tab, select **raw → JSON** and enter a sample payload (adjust to match the team's handler), for example:
 
@@ -280,6 +290,7 @@ Result:
 ## Conclusion
 
 The system uses two separate HTTP APIs on API Gateway:
+
 - One API serves the AI chatbot (integrated with Bedrock).
 - One API serves the notification function via SNS.
 

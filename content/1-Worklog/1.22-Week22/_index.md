@@ -19,6 +19,3 @@ pre: " <b> 1.22. </b> "
 | 6 |  |  |  |  |
 
 ### Week 22 Achievements:
-
-&emsp;◉ Monday:
-<br>&emsp;&emsp;○ 

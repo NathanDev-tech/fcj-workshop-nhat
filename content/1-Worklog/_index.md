@@ -6,11 +6,7 @@ chapter: false
 pre: " <b> 1. </b> "
 ---
 
-<!-- {{% notice warning %}}
-⚠️ **Note:** The information below is for reference purposes only. Please **do not copy verbatim** for your report, including this warning.
-{{% /notice %}} -->
-
-This year, I - Nguyen Minh Nhat will intern in the AWS FCAJ Workforce program for 6 months, below is the period I have worked:
+My name is Nguyen Minh Nhat. My AWS FCAJ Workforce internship was planned for 6 months. I kept a weekly record of my work.
 
 **Week 1:** [Week 1 tasks](1.1-week1/)
 
@@ -58,4 +54,4 @@ This year, I - Nguyen Minh Nhat will intern in the AWS FCAJ Workforce program fo
 
 **Week 23:** [Week 23 tasks](1.23-week23/)
 
-**Week 24:** [Week 24 tasks](1.24-week24/) 
+**Week 24:** [Week 24 tasks](1.24-week24/)

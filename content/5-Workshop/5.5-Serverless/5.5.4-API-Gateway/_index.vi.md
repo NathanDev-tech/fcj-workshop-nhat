@@ -13,8 +13,10 @@ aliases:
 Sau khi kiểm thử cục bộ handler Lambda ở mục 5.5.3, nhóm em cần một địa chỉ HTTPS để website RakiBookery gửi câu hỏi của user đến trợ lý sách cũng như thông báo trạng thái đơn hàng cho admin. API Gateway nhận yêu cầu từ website, chuyển phần thân JSON sang Lambda và trả kết quả về giao diện. Nhờ vậy, nhóm có thể kiểm tra đường gọi API riêng trước khi thử trên trình duyệt.
 
 Hệ thống sử dụng hai **HTTP API** trên API Gateway:
+
 - **API Gateway Chatbot:** nhận câu hỏi từ giao diện, chuyển sang Lambda chatbot AI (tích hợp Bedrock).
 - **API Gateway SNS:** nhận yêu cầu gửi thông báo, chuyển sang Lambda xử lý SNS.
+
 Việc tách thành hai API giúp kiểm soát độc lập CORS, giới hạn tần suất, logging và quyền truy cập cho từng chức năng.
 
 ## Luồng xử lý
@@ -36,6 +38,7 @@ Website RakiBookery ← Phản hồi HTTP từ API Gateway ← Kết quả từ 
 ## Đầu vào kiểm thử và quyền truy cập
 
 Chuẩn bị:
+
 - Hàm Lambda chatbot AI đã tích hợp Bedrock.
 - Hàm Lambda gửi thông báo SNS.
 - Origin của website RakiBookery (thường là domain CloudFront).
@@ -45,7 +48,7 @@ CORS được cấu hình riêng cho từng API để chỉ cho phép origin c�
 
 ## Bước 1. Tạo HTTP API và gắn Lambda
 
-Trong Region Singapore (`ap-southeast-1`), mở **API Gateway → Create API → HTTP API**. 
+Trong Region Singapore (`ap-southeast-1`), mở **API Gateway → Create API → HTTP API**.
 
 ![Chatbot API](../../../../images/5-Workshop/5.5-Serverless/5.5.4-API-Gateway/chatbot-api-014636.png)
 
@@ -60,9 +63,8 @@ Chọn tích hợp **Lambda** và chọn đúng hàm phù phù hợp (ví dụ: 
 ![Chatbot API](../../../../images/5-Workshop/5.5-Serverless/5.5.4-API-Gateway/chatbot-api-015203.png)
 
 ## Bước 2. Khai báo route và stage
- 
-Dùng `POST /chat` làm route minh họa và gắn route với Lambda integration đã tạo. Trong **Stages**, kiểm tra stage đang nhận yêu cầu và trạng thái **Auto-deploy**. Nếu dùng stage `$default`, ghép `/chat` trực tiếp vào invoke URL. Nếu dùng stage có tên, lấy URL hiển thị trong Console rồi thêm đường dẫn route. Đối chiếu URL cuối với cấu hình gọi API của website. [AWS về stage của HTTP API](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-stages.html).
 
+Dùng `POST /chat` làm route minh họa và gắn route với Lambda integration đã tạo. Trong **Stages**, kiểm tra stage đang nhận yêu cầu và trạng thái **Auto-deploy**. Nếu dùng stage `$default`, ghép `/chat` trực tiếp vào invoke URL. Nếu dùng stage có tên, lấy URL hiển thị trong Console rồi thêm đường dẫn route. Đối chiếu URL cuối với cấu hình gọi API của website. [AWS về stage của HTTP API](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-stages.html).
 
 ![Chatbot API](../../../../images/5-Workshop/5.5-Serverless/5.5.4-API-Gateway/chatbot-api-015233.png)
 
@@ -76,7 +78,6 @@ Dùng `POST /chat` làm route minh họa và gắn route với Lambda integratio
 
 Nếu website và API dùng hai origin khác nhau, đặt **Allow origins** là origin của website đang dùng, chẳng hạn địa chỉ HTTPS người dùng mở qua CloudFront. Cho phép phương thức `POST` và header `Content-Type` để trình duyệt gửi JSON. Nếu ứng dụng gửi token, cho phép thêm header `Authorization` và kiểm tra authorizer theo cơ chế đăng nhập của dự án. Khi bật CORS ở HTTP API, API Gateway xử lý preflight `OPTIONS` và trả header CORS theo cấu hình của API. [AWS về CORS cho HTTP API](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-cors.html).
 
-
 Ở lượt thử đầu, dùng invoke URL trong **Stages** và đường dẫn route thực tế. Nếu bật access log cho stage, cấu hình log có request ID của API Gateway, route và mã trạng thái. Trường `request_id` trong body phản hồi lấy từ Lambda và dùng để tìm log của hàm. [AWS về access log của HTTP API](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-logging.html).
 
 ![Chatbot API](../../../../images/5-Workshop/5.5-Serverless/5.5.4-API-Gateway/chatbot-api-015203.png)
@@ -88,6 +89,7 @@ Nếu website và API dùng hai origin khác nhau, đặt **Allow origins** là 
 Vì RakiBookery là đồ án demo với quy mô nhỏ (ECS Fargate 1 task, Lambda 128–256 MB), cần đặt giới hạn tần suất để tránh chi phí phát sinh bất ngờ và bảo vệ Lambda khỏi bị gọi quá mức trong quá trình kiểm thử.
 
 API Gateway HTTP API hỗ trợ throttling ở hai cấp:
+
 - **Stage-level:** giới hạn toàn bộ traffic vào stage.
 - **Route-level:** giới hạn riêng cho từng route (ưu tiên hơn stage-level khi cùng tồn tại).
 
@@ -166,6 +168,7 @@ window.RAKI_CHAT_API = <?php echo json_encode(
 ```
 
 Nhờ đoạn này, website có hai chế độ:
+
 - **Production** (`APP_ENV` khác `local`): trình duyệt gọi thẳng `AI_API_URL`, nên CORS ở Bước 3 phải cho phép đúng origin của website (domain CloudFront).
 - **Local** (`APP_ENV=local`): trình duyệt gọi `/api/chat` trên chính máy chủ PHP. Route proxy trong `routes/routes.php` nhận yêu cầu, rồi dùng cURL chuyển tiếp đến `AI_API_URL`. Cách này tránh lỗi CORS khi phát triển ở `localhost`.
 
@@ -187,6 +190,7 @@ const response = await fetch(API_ENDPOINT, {
 Widget lấy nội dung trả lời từ trường `answer` của phản hồi (cũng chấp nhận `reply`, `message`, `text`), nên khớp với định dạng `{ "answer": "...", "request_id": "..." }` của Lambda chatbot ở Bước 5.1 cũ.
 
 Một số lưu ý:
+
 - Ngoài `prompt`, website còn gửi `history` để chatbot nhớ ngữ cảnh. Kiểm tra handler Lambda chatbot đọc hoặc bỏ qua được trường này mà không báo lỗi.
 - Trong `chat-bubble.js`, hằng `API_ENDPOINT` có một URL dự phòng viết cứng (`.../dev/chat`). Khi `AI_API_URL` để trống, widget sẽ lặng lẽ gọi API cũ đó. Nên xóa URL dự phòng này để lỗi cấu hình hiện ra rõ ràng.
 - Để chạy local, thêm `APP_ENV=local` vào `.env`. Biến này chưa có trong `.env.example`.
@@ -217,6 +221,7 @@ Lưu ý: `SnsService` coi mọi mã khác `200` là thất bại và ghi log. V�
 Build lại image và triển khai bản mới (với ECS: cập nhật Task Definition rồi chọn **Force new deployment**) để ứng dụng nhận biến môi trường mới.
 
 Trước khi sang bước kiểm tra, rà lại các điểm sau:
+
 - **Allow origins** (Bước 3) khớp chính xác với địa chỉ website, gồm giao thức, domain và không có dấu `/` ở cuối.
 - `AI_API_URL` và `NOTIFY_API_URL` đúng route (`/chat`, `/notify`) và đúng tên stage.
 - Xem **View Source** của trang để kiểm tra `window.RAKI_CHAT_API` in ra đúng địa chỉ API.
@@ -237,17 +242,23 @@ Gửi POST đến route `/chat` với body:
 
 ![Chatbot API](../../../../images/5-Workshop/5.5-Serverless/5.5.4-API-Gateway/chatbot-api-020024.png)
 
-- **Câu hỏi hợp lệ.** Kiểm tra mã HTTP và nội dung JSON. Khi tra được thông tin và sinh phản hồi thành công, handler dự kiến trả `200`, có trường `answer` và `request_id`. Với câu hỏi này, nhóm đối chiếu câu trả lời với tài liệu trong Knowledge Base.
+#### Câu hỏi hợp lệ
+
+Kiểm tra mã HTTP và nội dung JSON. Khi tra được thông tin và sinh phản hồi thành công, handler dự kiến trả `200`, có trường `answer` và `request_id`. Với câu hỏi này, nhóm đối chiếu câu trả lời với tài liệu trong Knowledge Base.
 
 ![Chatbot API](../../../../images/5-Workshop/5.5-Serverless/5.5.4-API-Gateway/chatbot-api-020034.png)
 
-- **Kiểm tra bằng Postman.** Mở Postman, tạo request `POST` đến Invoke URL của API Gateway (kèm đường dẫn route, ví dụ `/chat`). Thiết lập header `Content-Type: application/json` và body JSON chứa câu hỏi mẫu. Gửi request, đối chiếu mã HTTP, nội dung phản hồi JSON và trường `request_id`. Dùng `request_id` để tra cứu log của hàm Lambda theo [mục 6.6.5]({{< relref "/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/" >}}).
+#### Kiểm tra bằng Postman
+
+Mở Postman, tạo request `POST` đến Invoke URL của API Gateway (kèm đường dẫn route, ví dụ `/chat`). Thiết lập header `Content-Type: application/json` và body JSON chứa câu hỏi mẫu. Gửi request, đối chiếu mã HTTP, nội dung phản hồi JSON và trường `request_id`. Dùng `request_id` để tra cứu log của hàm Lambda theo [mục 5.6.5]({{< relref "/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/" >}}).
 
 ![Chatbot API](../../../../images/5-Workshop/5.5-Serverless/5.5.4-API-Gateway/chatbot-api-postman-023430.png)
 
 ![Chatbot API](../../../../images/5-Workshop/5.5-Serverless/5.5.4-API-Gateway/chatbot-api-postman-023441.png)
 
-- **Kiểm tra trên website.** Mở công cụ **Network** của trình duyệt và gửi câu hỏi từ giao diện. Đối chiếu URL, phương thức, mã HTTP và nội dung hiển thị. Dùng `request_id` trong phản hồi để đối chiếu với log Lambda theo [mục 5.6.5]({{< relref "/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/" >}}).
+#### Kiểm tra trên website
+
+Mở công cụ **Network** của trình duyệt và gửi câu hỏi từ giao diện. Đối chiếu URL, phương thức, mã HTTP và nội dung hiển thị. Dùng `request_id` trong phản hồi để đối chiếu với log Lambda theo [mục 5.6.5]({{< relref "/5-Workshop/5.6-Operations/5.6.5-CloudWatch-Logs-Log-Insights/" >}}).
 
 Sau khi kiểm tra bằng công cụ gọi API, gửi cùng câu hỏi từ trình duyệt. Đối chiếu nội dung JSON với câu trả lời hiển thị trên giao diện để kiểm tra luồng từ website đến Lambda.
 
@@ -256,12 +267,11 @@ Sau khi kiểm tra bằng công cụ gọi API, gửi cùng câu hỏi từ trì
 ### 6.2. Kiểm tra API SNS
 1. Mở **Postman,** tạo request mới với phương thức POST.
 2. Dán **Invoke URL** của API Gateway dành cho SNS + đường dẫn route (ví dụ: `https://612gc3jaoe.execute-api.ap-southeast-1.amazonaws.com/notify`).
-3. Trong tab **Headers**, thêm:
-Key: Content-Type
-Value: application/json
+3. Trong tab **Headers**, đặt `Content-Type` là `application/json`.
 
 Trong tab Body → chọn raw → JSON, nhập payload mẫu (tùy theo handler của nhóm), ví dụ:
-```js
+
+```json
 {
   "message": "Đơn hàng mới vừa được tạo",
   "subject": "Thông báo RakiBookery"
@@ -279,6 +289,7 @@ Kết quả:
 ## Kết luận
 
 Hệ thống sử dụng hai HTTP API riêng biệt trên API Gateway:
+
 - Một API phục vụ chatbot AI (tích hợp Bedrock).
 - Một API phục vụ chức năng gửi thông báo qua SNS.
 

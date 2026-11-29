@@ -48,7 +48,7 @@ In CloudFront, choose **Create distribution**. We use the name `RakiBookery-clou
 
 For the dynamic behavior, `CachingDisabled` turns off caching. The source screenshot also selects `AllViewerExceptHostHeader` as the origin request policy. This forwards viewer cookies, query strings, and headers except the viewer's `Host` header. CloudFront sets the origin request's Host header to the origin domain name. Check that PHP receives the session data it needs. Allow the HTTP methods used by the app, including `POST` for forms. For `/assets/*`, check that the behavior points to S3 and that the path matches the object key. [AWS origin request policies](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/controlling-origin-requests.html) · [AWS managed origin request policies](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-managed-origin-request-policies.html).
 
-![Bucket policy](../../../../images/5-Workshop/5.4-Deployment/5.4.4-Cloudfont-and-R53/11-s3-bucket-policy.png)
+![Bucket policy](../../../images/5-Workshop/5.4-Deployment/5.4.4-Cloudfont-and-R53/11-s3-bucket-policy.png)
 
 ## Test the setup and record the results
 

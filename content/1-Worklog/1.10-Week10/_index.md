@@ -8,13 +8,13 @@ pre: " <b> 1.10. </b> "
 
 ### Week 10 Objectives:
 
-- Understand AWS CDK and its relationship with CloudFormation.
-- Practice defining AWS infrastructure as code with CDK.
-- Learn how CDK Advanced organizes architectures containing multiple AWS services.
-- Get started with Amazon Bedrock, foundation models, prompts and inference.
-- Strengthen understanding of IAM Users, IAM Groups, IAM Policies and IAM Roles.
-- Learn about Assume Role, trust policies and using Conditions to control access.
-- Connect Infrastructure as Code, Generative AI and IAM Security concepts in an AWS environment.
+* Understand AWS CDK and its relationship with CloudFormation.
+* Practice defining AWS infrastructure as code with CDK.
+* Learn how CDK Advanced organizes architectures containing multiple AWS services.
+* Get started with Amazon Bedrock, foundation models, prompts and inference.
+* Review IAM Users, Groups, Policies and Roles.
+* Learn about Assume Role, trust policies and using Conditions to control access.
+* Connect Infrastructure as Code, Generative AI and IAM Security concepts in an AWS environment.
 
 ### Tasks completed this week:
 
@@ -22,9 +22,9 @@ pre: " <b> 1.10. </b> "
 |:---:|---|:---:|:---:|---|
 | 2 |  | 05/10/2026 | 05/10/2026 |  |
 | 3 |  | 06/10/2026 | 06/10/2026 |  |
-| 4 | Studied AWS CDK Essentials; prepared the workspace, created and updated a CDK template, reviewed CDK Stack and CloudFormation, and explored Amazon Bedrock Text Playground with a foundation model and basic prompts | 07/10/2026 | 07/10/2026 | [AWS CDK Essentials](https://000038.awsstudygroup.com/vi/)<br>[Amazon Bedrock](https://docs.aws.amazon.com/bedrock/)<br>[Bedrock Console Guide](https://docs.aws.amazon.com/bedrock/latest/userguide/getting-started-console.html) |
-| 5 | Studied AWS CDK Advanced; reviewed how CDK can define an architecture with API Gateway, ALB, ECS, Lambda and S3; explored Nested Stack and the deployment/cleanup workflow | 08/10/2026 | 08/10/2026 | [AWS CDK Advanced](https://000076.awsstudygroup.com/vi/) |
-| 6 | Studied IAM Role & Condition; practiced IAM Groups, Users, Roles and Assume Role; reviewed trust policies, least privilege and access conditions based on IP address/time | 09/10/2026 | 09/10/2026 | [IAM Role & Condition](https://000044.awsstudygroup.com/vi/) |
+| 4 | - Studied AWS CDK Essentials.<br>&emsp; - Prepared the workspace, created and updated a CDK template, reviewed CDK Stack and CloudFormation, and explored Amazon Bedrock Text Playground with a foundation model and basic prompts. | 07/10/2026 | 07/10/2026 | [AWS CDK Essentials](https://000038.awsfcaj.com/vi/)<br>[Amazon Bedrock](https://docs.aws.amazon.com/bedrock/)<br>[Bedrock Console Guide](https://docs.aws.amazon.com/bedrock/latest/userguide/getting-started-console.html) |
+| 5 | - Studied AWS CDK Advanced.<br>&emsp; - Reviewed how CDK can define an architecture with API Gateway, ALB, ECS, Lambda and S3.<br>&emsp; - Explored Nested Stack and the steps to deploy and clean up. | 08/10/2026 | 08/10/2026 | [AWS CDK Advanced](https://000076.awsfcaj.com/vi/) |
+| 6 | - Studied IAM Role & Condition.<br>&emsp; - Practiced IAM Groups, Users, Roles and Assume Role.<br>&emsp; - Reviewed trust policies, least privilege and access conditions based on IP address/time. | 09/10/2026 | 09/10/2026 | [IAM Role & Condition](https://000044.awsfcaj.com/vi/) |
 
 ### Week 10 Achievements:
 
@@ -39,7 +39,7 @@ pre: " <b> 1.10. </b> "
 
 &emsp;◉ Thursday:
 <br>&emsp;&emsp;○ Continued with the AWS CDK Advanced workshop after learning CDK Essentials.
-<br>&emsp;&emsp;○ Learned how to define an architecture containing multiple AWS services with CDK rather than configuring each resource manually.
+<br>&emsp;&emsp;○ Learned to define several AWS services in code with CDK.
 <br>&emsp;&emsp;○ Reviewed the role of API Gateway in receiving requests and ALB in distributing traffic to application targets.
 <br>&emsp;&emsp;○ Studied the role of ECS in running containerized applications and how these components fit together in an architecture.
 <br>&emsp;&emsp;○ Reviewed additional components such as Lambda and S3 in the architecture described by the workshop.
@@ -48,7 +48,7 @@ pre: " <b> 1.10. </b> "
 <br>&emsp;&emsp;○ Checked and cleaned up resources created during the practice.
 
 &emsp;◉ Friday:
-<br>&emsp;&emsp;○ Strengthened understanding of IAM Users, IAM Groups, IAM Policies and IAM Roles.
+<br>&emsp;&emsp;○ Reviewed IAM Users, Groups, Policies and Roles.
 <br>&emsp;&emsp;○ Studied the Assume Role process, the role of AWS STS and the use of temporary credentials.
 <br>&emsp;&emsp;○ Reviewed the difference between identity policies and trust policies when controlling IAM Role usage.
 <br>&emsp;&emsp;○ Practiced organizing IAM Users into Groups, checking assigned permissions and learning to switch roles with Switch Role.
