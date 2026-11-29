@@ -6,7 +6,7 @@ chapter : false
 pre : " <b> 5.6.4 </b> "
 ---
 
-### 5.5.4.1. Set Up an AWS Budget and Monthly Spending Limit
+### 5.6.4.1. Set Up an AWS Budget and Monthly Spending Limit
 
 Open the **AWS Billing and Cost Management Console** → select **Budgets** and click **Create budget**, then choose the **Cost budget** type and configure the following settings:
 
@@ -28,9 +28,9 @@ Open the **AWS Billing and Cost Management Console** → select **Budgets** and 
 
 ![Set a recurring monthly budget](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image047.png)
 
-![image048.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image048.jpg)
+![image048.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image048.png)
 
-### 5.5.4.2. Configure the Budget Scope and Tags
+### 5.6.4.2. Configure the Budget Scope and Tags
 
 **Budget scope:** Select **All AWS services (Recommended)** to filter costs and monitor the entire AWS account.
 
@@ -43,9 +43,9 @@ Open the **AWS Billing and Cost Management Console** → select **Budgets** and 
 - **Key:** `Project` | **Value - optional:** `RakiBookery`
 - **Key:** `ManagedBy` | **Value - optional:** `CloudFormation` -->
 
-![image049.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image049.jpg)
+![image049.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image049.png)
 
-### 5.5.4.3. Configure Alerts and Review Budget Details
+### 5.6.4.3. Configure Alerts and Review Budget Details
 
 Open **Budgets** → select `raki-monthly-budget` to view the details and check **Budget health** as well as configure the alert thresholds (**Alerts**):
 
@@ -55,18 +55,18 @@ Open **Budgets** → select `raki-monthly-budget` to view the details and check 
 
 - **Actual cost > 12.5%:** Triggers an alert when actual spending exceeds **12.5%** ($25.00) of the $200.00 budget.
 
-![image050.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image050.jpg)
+![image050.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image050.png)
 
 - **Actual cost > 25%:** Triggers an alert when actual spending exceeds **25%** ($50.00) of the $200.00 budget.
 
-![image051.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image051.jpg)
+![image051.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image051.png)
 
 - **Actual cost > 50%:** Triggers an alert when actual spending exceeds **50%** ($100.00) of the $200.00 budget.
 
-![image052.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image052.jpg)
+![image052.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image052.png)
 
 - **Actual cost > 75%:** Triggers an alert when actual spending exceeds **75%** ($150.00) of the $200.00 budget.
 
-![image053.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image053.jpg)
+![image053.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image053.png)
 
-![image054.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image054.jpg)
+![image054.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image054.png)

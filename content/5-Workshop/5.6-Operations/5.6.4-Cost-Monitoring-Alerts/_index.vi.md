@@ -6,7 +6,7 @@ chapter : false
 pre : " <b> 5.6.4 </b> "
 ---
 
-### 5.5.4.1. Thiết lập AWS Budget và Ngân sách hàng tháng
+### 5.6.4.1. Thiết lập AWS Budget và Ngân sách hàng tháng
 
 Mở **AWS Billing and Cost Management Console** → chọn **Budgets** và chọn **Create budget**, sau đó chọn loại **Cost budget** và thiết lập các thông số sau:
 
@@ -28,9 +28,9 @@ Mở **AWS Billing and Cost Management Console** → chọn **Budgets** và ch�
 
 ![Đặt ngân sách định kỳ hằng tháng](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image047.png)
 
-![image048.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image048.jpg)
+![image048.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image048.png)
 
-### 5.5.4.2. Cấu hình Phạm vi Ngân sách (Budget Scope) và Thẻ Tag
+### 5.6.4.2. Cấu hình Phạm vi Ngân sách (Budget Scope) và Thẻ Tag
 
 **Budget scope:** Chọn **All AWS services (Recommended)** để lọc chi phí theo dõi toàn bộ tài khoản AWS.
 
@@ -43,9 +43,9 @@ Mở **AWS Billing and Cost Management Console** → chọn **Budgets** và ch�
 - **Key:** `Project` | **Value - optional:** `RakiBookery`
 - **Key:** `ManagedBy` | **Value - optional:** `CloudFormation` -->
 
-![image049.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image049.jpg)
+![image049.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image049.png)
 
-### 5.5.4.3. Thiết lập Cảnh báo (Alerts) và Kiểm tra Trang Chi tiết Ngân sách
+### 5.6.4.3. Thiết lập Cảnh báo (Alerts) và Kiểm tra Trang Chi tiết Ngân sách
 
 Mở **Budgets** → chọn `raki-monthly-budget` để xem thông tin chi tiết và kiểm tra trạng thái **Budget health** cũng như cấu hình các ngưỡng cảnh báo (**Alerts**):
 
@@ -55,18 +55,18 @@ Mở **Budgets** → chọn `raki-monthly-budget` để xem thông tin chi tiế
 
 - **Actual cost > 12.5%:** Kích hoạt cảnh báo khi chi phí thực tế vượt quá **12.5%** ($25.00) so với ngân sách $200.00.
 
-![image050.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image050.jpg)
+![image050.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image050.png)
 
 - **Actual cost > 25%:** Kích hoạt cảnh báo khi chi phí thực tế vượt quá **25%** ($50.00) so với ngân sách $200.00.
 
-![image051.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image051.jpg)
+![image051.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image051.png)
 
 - **Actual cost > 50%:** Kích hoạt cảnh báo khi chi phí thực tế vượt quá **50%** ($100.00) so với ngân sách $200.00.
 
-![image052.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image052.jpg)
+![image052.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image052.png)
 
 - **Actual cost > 75%:** Kích hoạt cảnh báo khi chi phí thực tế vượt quá **75%** ($150.00) so với ngân sách $200.00.
 
-![image053.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image053.jpg)
+![image053.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image053.png)
 
-![image054.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image054.jpg)
+![image054.jpg](/fcj-workshop-nhat/images/5-Workshop/5.6-Operations/5.6.4-Cost-Monitoring-Alerts/image054.png)
