@@ -19,6 +19,3 @@ pre: " <b> 1.21. </b> "
 | 6 |  | 25/12/2026 | 25/12/2026 |  |
 
 ### Week 21 Achievements:
-
-&emsp;◉ Monday:
-<br>&emsp;&emsp;○ 

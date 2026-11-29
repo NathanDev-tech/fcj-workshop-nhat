@@ -19,6 +19,3 @@ pre: " <b> 1.22. </b> "
 | 6 |  |  |  |  |
 
 ### Kết quả đạt được tuần 22:
-
-&emsp;◉ Thứ 2:
-<br>&emsp;&emsp;○ 

@@ -19,6 +19,3 @@ pre: " <b> 1.18. </b> "
 | 6 |  | 04/12/2026 | 04/12/2026 |  |
 
 ### Week 18 Achievements:
-
-&emsp;◉ Monday:
-<br>&emsp;&emsp;○ 
