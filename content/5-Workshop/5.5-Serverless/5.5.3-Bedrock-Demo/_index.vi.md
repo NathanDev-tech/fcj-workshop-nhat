@@ -105,17 +105,28 @@ aws bedrock-agent-runtime retrieve \
 
    ![Các policy gắn với execution role của Lambda](../../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/IAMRolePremission.png)
 
-2. Trong **Permissions → Add permissions → Create inline policy → JSON**, dùng `config/lambda_policy.json` trong bộ mã làm mẫu. Đối chiếu ARN với môi trường đang dùng, rồi lưu policy sau khi kiểm tra từng quyền. Quyền `bedrock:Retrieve` dùng ARN của Knowledge Base. Quyền `bedrock:InvokeModel` dùng inference profile Nova Micro và quyền với foundation model tại các Region đích của profile. Quyền `bedrock:ApplyGuardrail` dùng Guardrail được cấu hình và profile liên vùng nếu có sử dụng. Quyền `secretsmanager:GetSecretValue` dùng ARN của secret RDS. Lambda dùng thông tin xác thực từ role để ký yêu cầu Bedrock bằng **SigV4**.
+2. Trong **Permissions → Add permissions → Create inline policy → JSON**, dùng `config/lambda_policy.json` trong bộ mã làm mẫu. Đối chiếu ARN với môi trường đang dùng, rồi lưu policy sau khi kiểm tra từng quyền. Quyền `bedrock:Retrieve` dùng ARN của Knowledge Base. Quyền `bedrock:InvokeModel` dùng inference profile Nova Micro và quyền với foundation model tại các Region đích của profile. Quyền `bedrock:ApplyGuardrail` dùng Guardrail được cấu hình và profile liên vùng nếu có sử dụng. Quyền `secretsmanager:GetSecretValue` dùng ARN của secret RDS. Lambda dùng thông tin xác thực từ role để ký yêu cầu Bedrock bằng **SigV4**. [AWS về quyền inference profile](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html).
 
-3. Trong **Lambda → rakibookery-assistant → Configuration → Permissions**, đối chiếu **Execution role** với role vừa kiểm tra. [AWS về quyền inference profile](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html).
+### Tạo hàm Lambda `rakibookery-assistant`
 
-   ![Execution role và quyền Bedrock trên hàm rakibookery-assistant](../../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/IAMRoleLambda.png)
+1. Trong AWS Console, chuyển sang vùng **Asia Pacific (Singapore)** (`ap-southeast-1`). Mở **Lambda → Functions → Create function → Author from scratch**.
+2. Đặt **Function name** là `rakibookery-assistant`, chọn **Python 3.12** cho **Runtime** và **x86_64** cho **Architecture**.
+3. Mở **Change default execution role**, chọn **Use an existing role** rồi chọn `rakibookery-lambda-role`. Chọn **Create function**. Sau đó, vào **Configuration → Permissions** để đối chiếu role và các quyền Bedrock của hàm. [AWS về execution role của Lambda](https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html).
 
-### Tải gói và gắn Knowledge Base, Guardrail
+![Execution role và quyền Bedrock của hàm rakibookery-assistant](../../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/IAMRoleLambda.png)
 
-1. Mở **Lambda → Functions → rakibookery-assistant**. Nếu dựng lại, chọn **Create function → Author from scratch**, đặt tên `rakibookery-assistant`, chọn **Python 3.12** và dùng role đã chuẩn bị.
-2. Trong tab **Code**, chọn **Upload from → .zip file**, tải `lambda.zip` của dự án. Gói có `lambda_function.py`, thư viện `PyMySQL` và chứng chỉ `global-bundle.pem` ở cấp gốc. Trong **Runtime settings → Edit**, đặt handler `lambda_function.lambda_handler`. [AWS về gói ZIP cho Lambda Python](https://docs.aws.amazon.com/lambda/latest/dg/python-package.html).
-3. Vào **Configuration → Environment variables → Edit**. Điền các biến dưới đây và chọn **Save**. Dùng ID và phiên bản từ Console đang cấu hình.
+### Tải gói mã và cấu hình runtime
+
+1. Mở tab **Code**, chọn **Upload from → .zip file** rồi tải gói `lambda.zip` của dự án. Trong gói này, tệp `lambda_function.py`, thư mục `pymysql/` và chứng chỉ RDS `global-bundle.pem` nằm ở cấp gốc của file ZIP. [AWS về gói triển khai Lambda Python](https://docs.aws.amazon.com/lambda/latest/dg/python-package.html).
+2. Mở **Runtime settings → Edit**. Đặt **Handler** là `lambda_function.lambda_handler` rồi chọn **Save**. Phần đầu là tên tệp Python sau khi bỏ đuôi `.py`. Phần sau là tên hàm Lambda chạy khi nhận sự kiện.
+3. Nếu gói triển khai chưa chứa PyMySQL, gắn custom layer `rakibookery-pymysql` trong **Code → Layers → Add a layer**. Chọn phiên bản tương thích với Python 3.12 và x86_64. Ảnh bên dưới ghi lại layer trong cấu hình của nhóm. [AWS về cách gắn Lambda layer](https://docs.aws.amazon.com/lambda/latest/dg/adding-layers.html).
+4. Mở **Configuration → General configuration → Edit** và tăng **Timeout** so với mức mặc định 3 giây. Một lượt xử lý có thể gồm kiểm tra đầu vào, lấy dữ liệu, gọi Nova Micro và kiểm tra câu trả lời. Sau khi chạy ca kiểm thử ở bước 7, dựa vào thời gian thực thi để điều chỉnh timeout. [AWS về cách đặt timeout cho Lambda](https://docs.aws.amazon.com/lambda/latest/dg/configuration-timeout.html).
+
+![Python 3.12, kiến trúc x86_64, handler và layer PyMySQL trên Lambda](../../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/LambdaCode.png)
+
+### Kết nối Lambda với Knowledge Base và Guardrail
+
+Mở **Configuration → Environment variables → Edit**, nhập các biến dưới đây rồi chọn **Save**. Dùng ID Knowledge Base và phiên bản Guardrail từ cấu hình đang triển khai. Bước 5 bổ sung inference profile Nova Micro. Bước 6 hướng dẫn cấu hình VPC và các endpoint cho private subnet của dự án.
 
 ~~~dotenv
 KB_ENABLED=true
@@ -132,9 +143,11 @@ GUARDRAIL_REGION=ap-southeast-1
 
 ![Phiên bản Guardrail trong biến môi trường Lambda](../../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/06-guardrail-config.png)
 
-Lambda gửi câu hỏi tới Knowledge Base bằng `managedSearchConfiguration` và lọc theo `document_type`. Biến `BOOK_KB_ENABLED=false` giữ luồng gợi ý sách dùng danh mục RDS. Handler gọi `ApplyGuardrail` với `source=INPUT` trước khi đọc dữ liệu. Khi đã có nội dung phản hồi, handler gọi lại với `source=OUTPUT` để kiểm tra câu trả lời và danh sách sách. [AWS về ApplyGuardrail](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ApplyGuardrail.html).
+### Cách hàm Lambda gọi Bedrock
 
-![Code → Runtime settings trong Lambda](../../../../images/5-Workshop/5.5-Serverless/5.5.3-Bedrock-Demo/LambdaCode.png)
+1. `lambda_handler` đọc trường `prompt` từ sự kiện kiểm thử Lambda hoặc từ phần thân JSON do API Gateway gửi đến. Hàm gọi `ApplyGuardrail` với `source=INPUT` trước khi chọn nguồn dữ liệu.
+2. Với câu hỏi về nhà sách và cách dùng website, `retrieve_kb` gọi API `Retrieve` qua `bedrock-agent-runtime`. Hàm lấy tối đa sáu đoạn từ Managed Knowledge Base bằng `managedSearchConfiguration` và bộ lọc `document_type=store_info`. Khi `BOOK_KB_ENABLED=false`, luồng gợi ý sách đọc danh mục từ RDS.
+3. `call_nova` gọi API `Converse` qua `bedrock-runtime` bằng inference profile Nova Micro ở bước 5. Lambda tiếp tục gọi `ApplyGuardrail` với `source=OUTPUT` để kiểm tra câu trả lời trước khi trả JSON. Dùng sự kiện `WebsiteGuide` ở bước 7 để kiểm tra luồng dùng Knowledge Base. [AWS về Retrieve](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent-runtime_Retrieve.html) · [AWS về Converse](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html) · [AWS về ApplyGuardrail](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ApplyGuardrail.html).
 
 ## 5. Cấu hình Nova Micro và system prompt
 
