@@ -32,6 +32,8 @@ SNS delivers one published message to its subscribers. Lambda processes events s
 
 **API Gateway tests.** The test starts with a JSON request sent directly to the HTTP API route. Then we will call the same route from the website. We will check the URL, HTTP status, displayed response, and `request_id` if Lambda returns one. These details help us find whether a failure is in the browser, API Gateway, or the handler.
 
+**AWS WAF.** We checked which CloudFront distribution had a web ACL. [Section 5.5.5]({{< relref "/5-Workshop/5.5-Serverless/5.5.5-AWS-WAF/" >}}) records that check and shows how to attach the web ACL to the website distribution.
+
 ## Results and lessons learned
 
 We received a test email sent directly from the SNS console. After we uploaded a test image to S3, we found a smaller image under `thumbnails/` and a log stream for the image function. The SNS handler also read a sample event when we used **Test** in the Lambda console. To check the full notification flow, we still need a real call from SNS to Lambda and a message from the application publisher.

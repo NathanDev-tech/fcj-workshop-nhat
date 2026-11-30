@@ -32,6 +32,8 @@ SNS phân phối một bản tin đến các bên đã đăng ký. Lambda xử l
 
 **Kiểm thử qua API Gateway.** Quy trình kiểm thử bắt đầu bằng việc gửi yêu cầu JSON trực tiếp đến route của HTTP API. Sau đó, nhóm sẽ gọi cùng route từ giao diện website và đối chiếu URL, mã trạng thái HTTP, phản hồi hiển thị và `request_id` nếu Lambda trả về. Các thông tin này giúp xác định lỗi ở trình duyệt, API Gateway hay hàm xử lý.
 
+**AWS WAF.** Nhóm đối chiếu Web ACL với các distribution của CloudFront. [Mục 5.5.5]({{< relref "/5-Workshop/5.5-Serverless/5.5.5-AWS-WAF/" >}}) ghi lại lần kiểm tra và hướng dẫn gắn Web ACL với distribution phục vụ website.
+
 ## Kết quả và bài học
 
 Nhóm em đã nhận được email thông báo thử gửi trực tiếp từ SNS Console. Khi tải ảnh thử lên S3, nhóm tìm thấy ảnh thu nhỏ trong `thumbnails/` và log stream của hàm xử lý ảnh. Hàm nhận SNS cũng xử lý được sự kiện mẫu khi chạy **Test** trong Lambda Console. Để xác nhận toàn bộ luồng thông báo, nhóm cần kiểm tra một lần gọi Lambda do SNS kích hoạt và một lần ứng dụng gửi bản tin qua hàm gửi thông báo (publisher).
