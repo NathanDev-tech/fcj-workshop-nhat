@@ -14,177 +14,101 @@ Khi làm việc với các dịch vụ dữ liệu trên AWS bằng Python, **Bo
 
 > *"Tôi có một bảng DynamoDB lưu trữ danh mục sản phẩm. Yêu cầu đặt ra rất đơn giản: viết một script Python ngắn để trích xuất dữ liệu, lọc các sản phẩm theo điều kiện và xuất ra báo cáo định dạng JSON hoặc CSV."*
 
-Với một lập trình viên đã quen thuộc với SQL hoặc các cơ sở dữ liệu quan hệ, tư duy tự nhiên sẽ là:
-1. Mở kết nối đến bảng qua SDK Boto3.
-2. Gọi hàm quét dữ liệu `scan()` kèm theo một bộ lọc điều kiện.
-3. Nhận danh sách kết quả và ghi trực tiếp ra file bằng thư viện `json.dump()`.
-
-Mọi thứ nghe như một bài tập cơ bản chỉ mất chưa đầy 10 phút. Nhưng khi đưa script vào chạy trên môi trường thực tế với dữ liệu hàng nghìn bản ghi, hệ thống lập tức "dội hai gáo nước lạnh" vào mặt người phát triển:
-
-* **Cú sốc dữ liệu biến mất (Pagination Pitfall):** Bảng có hàng ngàn dòng, bạn biết chắc chắn có dữ liệu thỏa mãn điều kiện lọc, nhưng kết quả trả về từ lệnh scan lại là một mảng rỗng `[]`. Script lập tức dừng lại và bỏ sót phần lớn dữ liệu phía sau.
-* **Cơn ác mộng Serialization:** Lệnh ghi file JSON sụp đổ ngay lập tức với lỗi ngoại lệ quen thuộc:  
-  `TypeError: Object of type Decimal is not JSON serializable`.
-
-Tại sao một tác vụ đọc dữ liệu tưởng như sơ đẳng lại ẩn chứa những cái bẫy kỳ lạ như vậy? DynamoDB và Boto3 đã làm gì bên dưới tầng lưu trữ phân tán mà các tài liệu "Hello World" ít khi đề cập tới?
-
-Bài viết này sẽ không cung cấp hàng trăm dòng code mẫu để bạn copy-paste. Thay vào đó, chúng ta sẽ cùng bóc tách **bản chất kiến trúc bên dưới**: từ cơ chế phân trang vật lý 1MB, triết lý đằng sau kiểu dữ liệu `Decimal`, cho đến ảo tưởng tai hại về chi phí khi sử dụng `FilterExpression` trong môi trường Production.
+Bước đầu mình sẽ gọi `scan()` với bộ lọc, rồi ghi kết quả ra tệp bằng `json.dump()`. Có hai chỗ dễ lỗi. Một trang quét có thể rỗng dù các trang sau vẫn còn dữ liệu. Khi ghi JSON, `json.dump()` có thể báo `TypeError: Object of type Decimal is not JSON serializable`. Bài viết giải thích hai trường hợp này và cách kiểm tra dung lượng đọc của script.
 
 ---
 
-## Bối cảnh & Cơ chế vận hành bên dưới (Under the Hood)
+## Bối cảnh và cách DynamoDB xử lý yêu cầu
 
-Để hiểu rõ tại sao những hành vi trên lại xảy ra, chúng ta cần nhìn vào cách thức Boto3 giao tiếp với các phân vùng lưu trữ (partitions) của DynamoDB qua hai sơ đồ kiến trúc sau:
+Sơ đồ mô tả đường đi từ ứng dụng Python đến DynamoDB và từ kết quả trả về đến tệp xuất. Với mỗi yêu cầu `Scan`, DynamoDB đọc một trang dữ liệu trước, sau đó áp dụng `FilterExpression` rồi mới trả các item khớp điều kiện. [Tài liệu AWS về DynamoDB Scan](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Scan.html)
 
-![aws-architecture](/fcj-workshop-nhat/images/aws_blog3.png)
-
-### 1. Kiến trúc luồng trích xuất dữ liệu tổng thể
-
-Sơ đồ dưới đây mô tả hành trình từ lúc client gửi yêu cầu trích xuất dữ liệu, đi qua các lớp xác thực IAM, phân tuyến request, truy cập phân vùng vật lý và chuẩn hóa đầu ra.
-
-### 2. Vòng đời phân trang nội bộ của DynamoDB Engine
-
-Điểm mấu chốt gây hiểu lầm cho nhiều lập trình viên nằm ở **thứ tự xử lý** giữa việc đọc dữ liệu thô và việc áp dụng bộ lọc trên máy chủ DynamoDB.
-
-> **Quy luật bất biến:** DynamoDB thực hiện bước **1 & 2 (Đọc dữ liệu thô từ đĩa cứng)** trước khi thực hiện bước **3 (Lọc dữ liệu trên bộ nhớ)**. Sự tách biệt này chính là nguồn gốc của cái bẫy phân trang đầu tiên.
----
-
-## Bóc tách 1: Giới hạn vật lý 1MB và nghịch lý "Scan rỗng nhưng dữ liệu vẫn còn"
-
-### Giới hạn cứng 1MB (1MB Hard Limit)
-Trong mỗi một network round-trip, DynamoDB đặt ra một giới hạn cứng: **chỉ quét tối đa 1 MB dữ liệu thô** từ các phân vùng lưu trữ.
-
-Hãy hình dung một kịch bản thực tế:
-* Bảng của bạn có kích thước 10 MB, chứa khoảng 20.000 sản phẩm.
-* Bạn muốn tìm những chiếc laptop cao cấp có giá trên 3.000 USD, và những sản phẩm này tình cờ nằm rải rác ở nửa sau của bảng.
-* Khi bạn gọi `table.scan(FilterExpression=...)`, DynamoDB bắt đầu đọc 1 MB dữ liệu đầu tiên từ phân vùng vật lý.
-* Sau khi đọc xong 1 MB này, nó mới áp dụng bộ lọc điều kiện. 
-* **Tình huống xảy ra:** Không có chiếc laptop nào trong 1 MB đầu tiên này có giá trên 3.000 USD.
-* **Kết quả trả về cho bạn:**
-  - Danh sách `Items`: **Rỗng** (`[]`)
-  - Số lượng `Count`: **0**
-  - Số lượng bản ghi đã quét `ScannedCount`: **khoảng 2.000 bản ghi**
-  - Đi kèm một trường đặc biệt: `LastEvaluatedKey` (con trỏ lưu vị trí dừng lại của lần đọc 1 MB vừa rồi).
-
-### Cái bẫy chết người trong logic code
-Đa số lập trình viên khi thấy danh sách `Items` trả về rỗng sẽ có phản xạ tự nhiên:
-
-> *"Nếu không có phần tử nào trả về, nghĩa là đã hết dữ liệu hoặc không có bản ghi nào thỏa mãn điều kiện. Dừng vòng lặp thôi!"*
-
-Đây chính là sai lầm nghiêm trọng nhất. Script ngắt ngay sau lần gọi đầu tiên và bỏ sót hoàn toàn 9 MB dữ liệu còn lại ở phía sau. Người dùng sẽ nhận được một bản báo cáo rỗng, trong khi thực tế trong hệ thống vẫn có hàng chục sản phẩm thỏa mãn điều kiện.
-
-### Tư duy phân trang con trỏ không trạng thái (Stateless Cursor Pagination)
-Trong thế giới NoSQL phân tán, phân trang không hoạt động theo kiểu `page=1, page=2` hay `OFFSET 50` như SQL truyền thống. Nó hoạt động hoàn toàn dựa trên **con trỏ vị trí (Cursor)**.
-
-Nguyên tắc vàng cần ghi nhớ:
-1. **Sự hiện diện của `LastEvaluatedKey` là tiêu chí duy nhất** để xác định bảng còn dữ liệu cần duyệt tiếp hay không.
-2. Số lượng phần tử trong mảng `Items` hoàn toàn độc lập với việc còn dữ liệu hay không. `Items` có thể rỗng, nhưng chừng nào còn `LastEvaluatedKey`, bạn vẫn phải tiếp tục gửi request kế tiếp kèm theo tham số `ExclusiveStartKey` được gán bằng con trỏ đó.
-3. Vòng lặp chỉ được phép kết thúc khi trường `LastEvaluatedKey` không còn xuất hiện trong phản hồi từ DynamoDB.
+![Sơ đồ trích xuất dữ liệu từ DynamoDB](/fcj-workshop-nhat/images/aws_blog3.png)
 
 ---
 
-## Bóc tách 2: Cơn ác mộng `Decimal` — Khi chuẩn số học xung đột với chuẩn truyền tải JSON
+## Bóc tách 1: Giới hạn 1 MB và trang kết quả rỗng
 
-Sau khi vượt qua bẫy phân trang và lấy về đầy đủ dữ liệu, lập trình viên thường tự tin gọi hàm xuất file:
-`json.dump(items, file)` — và ngay lập tức gặp lỗi:
+### Một trang quét có thể trả về rỗng
 
-```text
-TypeError: Object of type Decimal is not JSON serializable
+Mỗi yêu cầu `Scan` đọc tối đa 1 MB hoặc tới số item đặt trong `Limit`, tùy ngưỡng nào đến trước. Sau khi đọc xong, DynamoDB mới áp dụng bộ lọc. `ScannedCount` là số item đã đọc trên trang đó. `Count` là số item còn lại sau khi lọc. [Tài liệu AWS về Scan API](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_Scan.html)
+
+Giả sử bảng có khoảng 20.000 sản phẩm trong 10 MB. Điều kiện lọc tìm laptop giá trên 3.000 USD. Nếu trang đầu không có sản phẩm khớp, phản hồi có thể chứa `Items: []`, `Count: 0` và một `LastEvaluatedKey`. Các trang sau vẫn có thể chứa sản phẩm phù hợp.
+
+### Dùng khóa để đọc trang tiếp theo
+
+Lấy `LastEvaluatedKey` trong phản hồi và truyền vào `ExclusiveStartKey` của yêu cầu kế tiếp. Tiếp tục khi khóa còn giá trị. Khóa này cho biết vị trí cần đọc tiếp. Trang kế tiếp vẫn có thể không có item khớp bộ lọc.
+
+Ví dụ dưới đây nhận đối tượng `Table` của Boto3 DynamoDB. Nếu cần, truyền bộ lọc trong `scan_options`. Hàm trả về từng item và vẫn đọc trang tiếp theo khi một trang không có kết quả.
+
+```python
+def scan_items(table, **scan_options):
+    while True:
+        page = table.scan(**scan_options)
+        yield from page.get("Items", [])
+
+        last_key = page.get("LastEvaluatedKey")
+        if not last_key:
+            return
+
+        scan_options["ExclusiveStartKey"] = last_key
 ```
 
-Tại sao một thư viện chuẩn như Boto3 lại biến các số nguyên và số thực đơn giản thành kiểu đối tượng `Decimal` phức tạp của Python?
-
-### Triết lý thiết kế đằng sau kiểu `Decimal` của Boto3
-Trong cơ sở dữ liệu DynamoDB, kiểu dữ liệu `Number` hỗ trợ độ chính xác lên đến **38 chữ số** (bao gồm cả số nguyên lẫn số thập phân).
-
-Ngược lại, kiểu số thực `float` trong ngôn ngữ Python (và hầu hết các ngôn ngữ lập trình hiện đại) tuân theo chuẩn **IEEE-754** (64-bit floating point). Chuẩn này nổi tiếng với các sai số làm tròn số học do cách máy tính biểu diễn số nhị phân:
-* Trong Python, phép tính cộng đơn giản `0.1 + 0.2` sẽ cho ra kết quả `0.30000000000000004` thay vì con số `0.3` tròn trĩnh.
-
-Bây giờ hãy thử tưởng tượng: DynamoDB đang lưu trữ số dư tài khoản ngân hàng, giá trị tiền mã hóa hoặc đơn giá chứng khoán. Nếu Boto3 tự động ép kiểu dữ liệu từ DynamoDB sang `float`, các sai số làm tròn số học sẽ tích lũy và gây ra sự chênh lệch tài chính nghiêm trọng. 
-
-Vì vậy, các kỹ sư thiết kế SDK Boto3 đã đưa ra một quyết định an toàn tuyệt đối về mặt kiến trúc: **Ánh xạ toàn bộ kiểu Number trong DynamoDB sang đối tượng `decimal.Decimal` của Python**.
-
-### Xung đột với bộ phân tích JSON tiêu chuẩn
-Vấn đề nảy sinh từ việc thư viện `json` mặc định của Python được xây dựng để chỉ hỗ trợ các kiểu dữ liệu nguyên thủy cơ bản: chuỗi, số nguyên, số thực, boolean, từ điển, danh sách và giá trị rỗng (`None`). Khi gặp một đối tượng `Decimal`, bộ parser mặc định hoàn toàn không biết phải chuyển đổi nó sang định dạng chuỗi JSON như thế nào, dẫn đến ngoại lệ `TypeError`.
-
-### Các hướng tiếp cận ở tầng kiến trúc
-Để giải quyết bài toán này mà không phá vỡ tính toàn vẹn của dữ liệu, bạn có ba lựa chọn về mặt thiết kế:
-
-1. **Xây dựng Custom Encoder tại tầng Serialization (Khuyên dùng):**  
-   Tạo một lớp kế thừa từ `json.JSONEncoder` của Python. Trong đó, kiểm tra nếu đối tượng gặp phải là `Decimal`, hãy chuyển đổi nó thành `int` (nếu là số nguyên) hoặc `float` (nếu là số thập phân) ngay tại thời điểm chuẩn bị ghi ra file. Cách này giữ cho toàn bộ dữ liệu trong bộ nhớ vẫn giữ nguyên độ chính xác, chỉ chuyển đổi khi thực sự cần xuất bản.
-2. **Sử dụng bộ Parser nâng cao (như thư viện `simplejson`):**  
-   Thay vì dùng thư viện chuẩn, sử dụng các thư viện thay thế hỗ trợ sẵn việc nhận diện và tự động chuyển đổi đối tượng `Decimal` sang số học JSON mà không cần viết thêm mã xử lý.
-3. **Phẳng hóa và làm sạch dữ liệu trước khi chuyển giao (Data Sanitization Pipeline):**  
-   Nếu dữ liệu lấy về từ DynamoDB cần được chuyển tiếp sang các hệ thống khác (như trả về qua FastAPI, đưa vào hàng đợi Celery, hoặc ghi vào MongoDB), cách an toàn nhất là chạy dữ liệu qua một hàm làm sạch đệ quy để chuẩn hóa toàn bộ kiểu `Decimal` thành kiểu số nguyên thủy trước khi dữ liệu rời khỏi tầng giao tiếp cơ sở dữ liệu.
-
 ---
 
-## Bóc tách 3: Ảo tưởng về `FilterExpression` và cái giá đắt đỏ của thao tác `Scan` trong Production
+## Bóc tách 2: Decimal và cách ghi JSON
 
-Một trong những nhận thức sai lầm phổ biến và tai hại nhất về mặt tài chính trong DynamoDB là:
+Kiểu `Number` trong DynamoDB hỗ trợ tối đa 38 chữ số có nghĩa. Khi dùng resource của Boto3 DynamoDB, số được trả về dưới dạng `decimal.Decimal` của Python. Low-level client trả thuộc tính có kiểu, chẳng hạn `{"N": "3000.50"}`. Bộ mã hóa `json` mặc định của Python báo `TypeError` khi gặp `Decimal` nếu chương trình chưa cung cấp hàm xử lý. [Cách Boto3 đọc dữ liệu số](https://boto3.amazonaws.com/v1/documentation/api/latest/_modules/boto3/dynamodb/types.html) · [Tài liệu Python về JSON](https://docs.python.org/3/library/json.html)
 
-> *"Tôi đã truyền điều kiện vào `FilterExpression`, server chỉ trả về đúng 5 bản ghi tôi cần, nên tôi chỉ phải trả chi phí đọc cho 5 bản ghi đó."*
+### Chọn định dạng theo cách bên nhận đọc tệp
 
-Đây là một ảo tưởng hoàn toàn trái ngược với thực tế vận hành của DynamoDB.
+- Nếu bên nhận cần giữ chính xác giá trị thập phân, xuất dưới dạng chuỗi và ghi rõ kiểu dữ liệu của trường. Cách này phù hợp với trường như giá sản phẩm.
+- Nếu bên nhận yêu cầu số JSON, dùng thư viện ghi JSON hỗ trợ `Decimal` và kiểm tra cách bên nhận đọc giá trị. Nếu bên nhận đọc vào `float`, giá trị vẫn có thể bị làm tròn.
+- Chỉ chuyển sang `float` khi nghiệp vụ chấp nhận giá trị xấp xỉ. Với trường được định nghĩa là số nguyên, có thể chuyển giá trị `Decimal` nguyên sang `int`.
 
-### Sự thật trần trụi về đơn vị đọc (Read Capacity Unit - RCU)
-Cách tính phí của DynamoDB dựa trên **lượng dữ liệu thô mà nó phải đọc từ đĩa cứng vật lý**, chứ không phải lượng dữ liệu mà nó trả về cho bạn qua mạng:
+```python
+import json
+from decimal import Decimal
 
-* Giả sử bảng của bạn có dung lượng **10 GB**.
-* Bạn chạy lệnh `Scan` với `FilterExpression` để tìm kiếm các sản phẩm thuộc nhãn hàng X (vốn chỉ chiếm tổng cộng **50 MB** trong bảng).
-* DynamoDB sẽ duyệt qua toàn bộ các phân vùng lưu trữ, đọc đủ **10 GB dữ liệu thô**, sau đó áp dụng bộ lọc trên RAM của server và chỉ trả về 50 MB dữ liệu cho bạn.
-* **Hóa đơn AWS tính phí:** Bạn vẫn phải trả chi phí tiêu thụ RCU cho toàn bộ **10 GB dữ liệu đã đọc**, không thiếu một byte nào!
 
-```text
-┌─────────────────────────────────────────────────────────────┐
-│                    DYNAMODB STORAGE PARTITIONS              │
-│ [Partition 1: 2.5GB] [Partition 2: 2.5GB] [Partition 3: ...]│
-└─────────────────────────────────────────────────────────────┘
-                               ▲
-                        table.scan(...)
-              (Đọc và tiêu tốn RCU toàn bộ 10GB)
-                               │
-                     ┌─────────────────────┐
-                     │  FilterExpression   │
-                     │  (Vứt bỏ 9.95GB data)│
-                     └─────────────────────┘
-                               ▼
-                     Chỉ trả về 50MB cho Client!
+def encode_decimal(value):
+    if isinstance(value, Decimal):
+        return str(value)
+    raise TypeError(f"Cannot encode {type(value).__name__} as JSON")
+
+
+sample = {"price": Decimal("3000.50")}
+print(json.dumps(sample, default=encode_decimal))
+# {"price": "3000.50"}
 ```
 
-### Hai hiểm họa vận hành khi lạm dụng Scan
+---
 
-1. **Bùng nổ chi phí (Cost Explosion):**  
-   Nếu bảng của bạn đang chạy ở chế độ **On-Demand** (`PAY_PER_REQUEST`), mỗi lần một tác vụ tự động hóa chạy lệnh scan trên một bảng hàng chục gigabyte, chi phí cho mỗi lượt quét có thể lên tới hàng chục USD. Nếu script đó được cài đặt chạy định kỳ mỗi 15 phút qua cron job, hóa đơn đám mây cuối tháng sẽ là một cú sốc thực sự.
-2. **Nghẽn bảng và làm sập ứng dụng chính (Throttling Blast Radius):**  
-   Nếu bảng đang chạy ở chế độ **Provisioned**, dung lượng đọc được cấp phát cố định cho mỗi giây (ví dụ: 100 RCU/giây). Một câu lệnh scan quét dữ liệu ồ ạt sẽ ngay lập tức "vét cạn" toàn bộ hạn mức đọc của phân vùng. Kết quả là các ứng dụng web hoặc API phục vụ khách hàng trực tiếp đang cố gắng đọc/ghi dữ liệu đơn lẻ sẽ bị từ chối với lỗi `ProvisionedThroughputExceededException`. Một script báo cáo nội bộ đã vô tình làm sập toàn bộ hệ thống phục vụ người dùng cuối!
+## Bóc tách 3: Chi phí của Scan và FilterExpression
 
-### Khi nào được phép dùng `Scan` và các giải pháp thay thế chuẩn mực?
+### Dung lượng đọc tính theo dữ liệu DynamoDB đã đọc
 
-* **Khi nào được phép dùng Scan?**  
-  Chỉ nên dùng Scan cho các bảng cấu hình rất nhỏ (dưới vài megabyte), trong môi trường phát triển (Dev/Staging), hoặc các batch job bảo trì chạy vào khung giờ thấp điểm ban đêm với cơ chế giới hạn tốc độ (rate-limiting) nghiêm ngặt.
-* **Giải pháp thay thế 1: Thiết kế lại khóa chính và sử dụng `Query`**  
-  Trong DynamoDB, `Query` là câu lệnh hiệu quả nhất vì nó nhảy thẳng đến phân vùng chính xác dựa trên Partition Key và chỉ đọc đúng phạm vi dữ liệu dựa trên Sort Key. Không có một byte dữ liệu thừa nào bị đọc.
-* **Giải pháp thay thế 2: Xây dựng Global Secondary Index (GSI)**  
-  Nếu bạn thường xuyên cần lọc dữ liệu theo một thuộc tính không phải khóa chính (ví dụ: lọc sản phẩm theo danh mục), hãy tạo GSI với Partition Key là thuộc tính đó. Khi đó bạn có thể dùng `Query` trên Index thay vì phải `Scan` toàn bộ bảng.
-* **Giải pháp thay thế 3: Tính năng DynamoDB Export to Amazon S3 (Zero-RCU)**  
-  Nếu bạn cần trích xuất toàn bộ bảng dữ liệu lớn (hàng chục GB hoặc hàng TB) phục vụ cho nhu cầu phân tích, báo cáo hoặc sao lưu Data Lake, tuyệt đối không nên viết script Boto3 để scan. Hãy sử dụng tính năng **Export to S3** tích hợp sẵn của AWS. Cơ chế này đọc trực tiếp từ tầng snapshot nội bộ của DynamoDB, xuất dữ liệu thẳng sang S3 dưới dạng Parquet hoặc JSON mà **hoàn toàn không tiêu tốn dù chỉ một đơn vị RCU** của bảng live và không ảnh hưởng đến người dùng ứng dụng.
+Nếu toàn bộ lượt quét đọc 10 GB và bộ lọc chỉ giữ lại 50 MB kết quả, dung lượng đọc được tính theo các item DynamoDB đã đọc ở tất cả các trang. `FilterExpression` không làm giảm dung lượng đọc của lượt quét này. Kiểu nhất quán cũng ảnh hưởng đến mức tiêu thụ. Với cùng lượng dữ liệu, lượt đọc eventually consistent tiêu tốn một nửa dung lượng so với strongly consistent. [Tài liệu AWS về thao tác đọc](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/read-write-operations.html) · [Tài liệu AWS về DynamoDB Scan](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Scan.html)
+
+Để biết script dùng bao nhiêu, truyền `ReturnConsumedCapacity="TOTAL"` rồi ghi nhận `ConsumedCapacity` sau mỗi phản hồi. Bảng Provisioned dùng read capacity units (RCU). Bảng On-Demand tính tiền theo read request units (RRU). Quét toàn bảng lặp lại có thể tăng chi phí và cạnh tranh thông lượng với luồng đọc chính. Giảm kích thước trang và giới hạn tốc độ để tránh tải tăng đột ngột. Khi quét toàn bảng, script vẫn cần đọc hết dữ liệu. [Khuyến nghị của AWS khi dùng Scan](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-query-scan.html)
+
+### Khi nào dùng Query hoặc Export to S3?
+
+- Dùng `Query` khi biết partition key. Điều kiện trên sort key có thể thu hẹp tập item cần đọc. [Tài liệu AWS về điều kiện khóa của Query](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.KeyConditionExpressions.html)
+- Nếu ứng dụng thường tra sản phẩm theo danh mục hoặc thuộc tính khác ngoài khóa chính, cân nhắc global secondary index (GSI) phù hợp với cách truy cập đó. Tính thêm phần lưu trữ và chi phí ghi cho index khi so sánh.
+- Khi cần xuất dữ liệu lớn, DynamoDB Export to S3 yêu cầu bật point-in-time recovery (PITR). Tác vụ chạy bất đồng bộ và không tiêu thụ dung lượng đọc của bảng. Định dạng đầu ra là **DynamoDB JSON** hoặc **Amazon Ion**. Nếu cần Parquet, chuyển đổi ở bước sau. Tác vụ export và lưu trữ S3 vẫn tính phí. [Tài liệu AWS về DynamoDB Export to S3](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/S3DataExport.HowItWorks.html)
 
 ---
 
-## Đúc kết & Bài học tư duy kiến trúc
+## Đúc kết và bài học
 
-Làm việc với các dịch vụ điện toán đám mây và cơ sở dữ liệu phân tán không chỉ đơn thuần là việc nhớ tên hàm SDK hay viết được vài dòng script chạy được trên máy local. Những chi tiết kiến trúc ngầm định bên dưới chính là ranh giới giữa một đoạn mã nghiệp dư và một hệ thống chuẩn Production:
+| Nội dung | Điều cần kiểm tra | Cách xử lý |
+| --- | --- | --- |
+| Phân trang | Một trang có thể không có item khớp nhưng vẫn trả về khóa | Truyền khóa vào yêu cầu tiếp theo đến khi khóa rỗng hoặc vắng mặt |
+| Kiểu dữ liệu số | Boto3 resource trả về `Decimal` | Chọn định dạng xuất theo độ chính xác bên nhận cần |
+| Đọc có bộ lọc | DynamoDB đọc trang trước khi áp dụng bộ lọc | Xem `ConsumedCapacity` và dùng `Query` khi cách truy cập phù hợp |
+| Xuất dữ liệu lớn | Export to S3 yêu cầu bật PITR | Chọn DynamoDB JSON hoặc Amazon Ion rồi chuyển đổi nếu cần |
 
-| Khía cạnh | Tư duy thông thường | Bản chất kiến trúc DynamoDB |
-|---|---|---|
-| **Phân trang dữ liệu** | Kiểm tra mảng kết quả `Items` rỗng để dừng lại | Phân trang dựa trên con trỏ `LastEvaluatedKey`. `Items` rỗng không có nghĩa là đã duyệt hết bảng. |
-| **Kiểu dữ liệu số** | Mong đợi số nguyên/số thực nguyên thủy | Boto3 bắt buộc dùng `Decimal` để bảo vệ độ chính xác 38 chữ số, đòi hỏi cơ chế chuyển đổi tại tầng serialize. |
-| **Lọc dữ liệu** | Nghĩ rằng `FilterExpression` giúp giảm chi phí đọc | Phí RCU tính trên 100% dữ liệu thô đọc từ đĩa trước khi lọc. Filter chỉ giúp giảm băng thông mạng gửi về client. |
-| **Chiến lược đọc lớn** | Dùng vòng lặp `Scan` để kéo toàn bộ bảng về | Dùng `Query` trên Index, hoặc chuyển sang tính năng `DynamoDB Export to S3` để đạt hiệu quả chi phí và zero-RCU impact. |
-
-> *"Hiểu được cơ chế lưu trữ phân tán bên dưới nắp capo quan trọng hơn nhiều việc thuộc lòng cú pháp thư viện. Khi bạn tôn trọng cách thức dịch vụ đám mây vận hành, bạn sẽ viết ra những đoạn mã vừa bền bỉ, vừa tiết kiệm chi phí cho doanh nghiệp."*
-
-Hy vọng những phân tích chuyên sâu trong bài viết này sẽ giúp bạn tự tin hơn khi thiết kế, vận hành và trích xuất dữ liệu từ Amazon DynamoDB mà không còn phải giật mình trước những lỗi ngoại lệ hay những hóa đơn đám mây bất ngờ!
+Mình sẽ kiểm tra vòng lặp phân trang trước, rồi đối chiếu định dạng số và dung lượng đọc. Ba bước này giúp mình biết dữ liệu xuất đã đủ chưa và tác vụ tạo tải bao nhiêu cho bảng.
 
 ## Minh chứng
 

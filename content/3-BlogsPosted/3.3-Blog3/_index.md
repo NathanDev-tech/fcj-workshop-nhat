@@ -14,178 +14,101 @@ When working with data services on AWS using Python, **Boto3** and **Amazon Dyna
 
 > *"I have a DynamoDB table storing a product catalog. The requirement is straightforward: write a quick Python script to extract data, filter products by certain criteria, and export the report to JSON or CSV format."*
 
-For a developer accustomed to SQL or relational databases, the natural mindset is:
-1. Open a connection to the table via the Boto3 SDK.
-2. Call the `scan()` function with a conditional filter expression.
-3. Receive the result set and write it directly to a file using Python's standard `json.dump()`.
-
-Everything sounds like an elementary exercise that should take less than 10 minutes. But when deploying the script to a real environment with thousands of records, the system immediately throws two buckets of cold water at the developer:
-
-* **The Disappearing Data Shock (Pagination Pitfall):** The table contains thousands of rows, and you know for certain that records matching your filter exist, yet the scan operation returns an empty array `[]`. The script terminates early and misses the vast majority of the data.
-* **The Serialization Nightmare:** The JSON serialization call crashes immediately with a familiar exception:  
-  `TypeError: Object of type Decimal is not JSON serializable`.
-
-Why does an apparently elementary data retrieval task harbor such bizarre traps? What are DynamoDB and Boto3 doing beneath the distributed storage layer that "Hello World" tutorials rarely mention?
-
-This post won't just dump hundreds of lines of boilerplate code for you to copy-paste. Instead, we will dissect the **underlying architectural realities**: from the 1MB physical pagination limit and the design philosophy behind the `Decimal` data type, to the costly illusion of using `FilterExpression` in production environments.
+I would start with `scan()` and a filter, then write the results with `json.dump()`. Two things can go wrong. A scan page can be empty while later pages still have data. When writing JSON, `json.dump()` can raise `TypeError: Object of type Decimal is not JSON serializable`. This post explains how to handle both cases and check the script's read usage.
 
 ---
 
 ## Context & Under the Hood Mechanics
 
-To understand why these behaviors occur, we need to examine how Boto3 communicates with DynamoDB storage partitions:
+The diagram shows the path from a Python client to DynamoDB and back to the output file. The main detail is the order of a single `Scan` request. DynamoDB reads a page first and then applies `FilterExpression` before returning matching items. [AWS guide to DynamoDB Scan](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Scan.html)
 
-![aws-architecture](/fcj-workshop-nhat/images/aws_blog3.png)
-
-### 1. Overall Data Extraction Flow Architecture
-
-The data extraction journey starts from the client request, traverses IAM authentication, request routing, physical partition access, and output normalization.
-
-### 2. Internal Pagination Lifecycle of the DynamoDB Engine
-
-The critical misunderstanding for many developers lies in the **order of operations** between reading raw data and applying filters on the DynamoDB server.
-
-> **The Golden Rule:** DynamoDB executes steps **1 & 2 (Read raw data from physical disk storage)** BEFORE executing step **3 (Filter data in memory)**. This exact separation is the root cause of the first pagination pitfall.
+![DynamoDB data extraction architecture](/fcj-workshop-nhat/images/aws_blog3.png)
 
 ---
 
-## Deep Dive 1: The 1MB Physical Limit and the "Empty Scan with Data Remaining" Paradox
+## Deep Dive 1: The 1 MB Page Limit and Empty Results
 
-### The 1MB Hard Limit
-In every single network round-trip, DynamoDB imposes a hard limit: **it will scan a maximum of 1 MB of raw data** from storage partitions.
+### A scan page can be empty
 
-Imagine a realistic scenario:
-* Your table is 10 MB in size and contains around 20,000 products.
-* You want to find high-end laptops priced above $3,000, and these items happen to reside in the second half of the table.
-* When you call `table.scan(FilterExpression=...)`, DynamoDB starts reading the first 1 MB of raw data from the physical partitions.
-* Only after reading that 1 MB does it evaluate the conditional filter.
-* **The outcome:** Not a single laptop in that first 1 MB has a price greater than $3,000.
-* **What gets returned to you:**
-  - `Items` list: **Empty** (`[]`)
-  - `Count`: **0**
-  - Scanned records `ScannedCount`: **~2,000 records**
-  - Accompanied by a special field: `LastEvaluatedKey` (the cursor pointer marking where the 1 MB read stopped).
+One `Scan` request reads up to 1 MB of data or up to the number of items in `Limit`, whichever it reaches first. DynamoDB evaluates the filter after reading those items. `ScannedCount` is the number of items evaluated on that page. `Count` is the number of items left after filtering. [AWS Scan API reference](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_Scan.html)
 
-### The Fatal Trap in Application Logic
-Most developers, upon seeing an empty `Items` list returned, have an instinctive reaction:
+Suppose a product table has about 20,000 items in 10 MB. The filter looks for laptops priced above $3,000. If nothing in the first page matches, the response can contain `Items: []`, `Count: 0` and a `LastEvaluatedKey`. A later page can still contain matching products.
 
-> *"If no elements were returned, it means there is no more data or no matching records exist. Time to break the loop!"*
+### Use the key to get the next page
 
-This is the most critical mistake. The script aborts after the very first call, completely ignoring the remaining 9 MB of data. The user receives an empty report, even though dozens of matching products exist in the system.
+Pass the `LastEvaluatedKey` from the response as `ExclusiveStartKey` in the next request. Continue while the key is non-empty. A returned key tells the client where to continue. It does not guarantee that the next page contains matching items.
 
-### Stateless Cursor Pagination Mindset
-In the distributed NoSQL world, pagination does not operate with `page=1, page=2` or SQL `OFFSET 50`. It operates entirely on **positional cursors**.
+This example takes a Boto3 DynamoDB `Table` resource. Pass a filter through `scan_options` if needed. The generator yields the items from each page and still moves on when a page returns no items.
 
-Golden rules to remember:
-1. **The presence of `LastEvaluatedKey` is the sole criterion** for determining whether the table has more data to evaluate.
-2. The number of elements in the `Items` array is completely independent of whether additional data remains. `Items` can be empty, but as long as `LastEvaluatedKey` is present, you must continue issuing requests with `ExclusiveStartKey` set to that cursor.
-3. The loop is only complete when the `LastEvaluatedKey` field is absent from the DynamoDB response.
+```python
+def scan_items(table, **scan_options):
+    while True:
+        page = table.scan(**scan_options)
+        yield from page.get("Items", [])
 
----
+        last_key = page.get("LastEvaluatedKey")
+        if not last_key:
+            return
 
-## Deep Dive 2: The `Decimal` Nightmare — When Precision Standards Clash with JSON Serialization
-
-Once past the pagination trap and having retrieved the full dataset, developers confidently call the export function:
-`json.dump(items, file)` — only to be greeted by an immediate crash:
-
-```text
-TypeError: Object of type Decimal is not JSON serializable
+        scan_options["ExclusiveStartKey"] = last_key
 ```
 
-Why does a standard library like Boto3 convert simple integers and floats into Python's complex `Decimal` object?
+---
 
-### The Design Philosophy Behind Boto3's `Decimal` Type
-In DynamoDB, the `Number` data type supports up to **38 digits of precision** (covering both integers and decimals).
+## Deep Dive 2: Decimal and JSON Serialization
 
-Conversely, standard `float` in Python (and most modern programming languages) conforms to the **IEEE-754** standard (64-bit floating point). This format is notorious for binary rounding errors:
-* In Python, a simple addition like `0.1 + 0.2` results in `0.30000000000000004` instead of a clean `0.3`.
+DynamoDB `Number` supports up to 38 digits of precision. In the Boto3 DynamoDB resource interface, numbers are returned as Python `decimal.Decimal`. The low-level client instead returns typed attributes such as `{"N": "3000.50"}`. Python's standard `json` encoder raises `TypeError` for `Decimal` unless the caller provides a handler. [Boto3 number deserialization](https://boto3.amazonaws.com/v1/documentation/api/latest/_modules/boto3/dynamodb/types.html) · [Python JSON encoder](https://docs.python.org/3/library/json.html)
 
-Now imagine this: DynamoDB is storing bank account balances, cryptocurrency values, or stock trading prices. If Boto3 automatically cast DynamoDB Numbers into standard `float`, rounding errors would accumulate and lead to severe financial discrepancies.
+### Choose an output format based on what reads the file
 
-Therefore, the Boto3 SDK design team made an architecturally airtight decision: **Map all DynamoDB Number types directly to Python's `decimal.Decimal` objects**.
+- If the consumer needs the exact decimal value, export it as a string and document the field type. This works for a field such as a price.
+- If the consumer requires a JSON number, use a serializer that supports `Decimal` and check how the consumer reads the number. A consumer that reads it as a binary `float` can still round it.
+- Convert to `float` only where approximate values fit the use case. For fields that are defined as whole numbers, converting an integral `Decimal` to `int` is another option.
 
-### Conflict with the Standard JSON Serializer
-The problem arises because Python's default `json` module is built to only support primitive data types: strings, integers, floats, booleans, dicts, lists, and `None`. When encountering a `Decimal` object, the default serializer has no built-in instruction on how to represent it in JSON text, triggering a `TypeError`.
+```python
+import json
+from decimal import Decimal
 
-### Architectural Mitigation Approaches
-To resolve this without compromising data integrity, you have three design options:
 
-1. **Custom Encoder at the Serialization Layer (Recommended):**  
-   Create a class inheriting from Python's `json.JSONEncoder`. Inside, check if the object is an instance of `Decimal`, and convert it to `int` (if it has no fractional part) or `float` at the moment of serialization. This preserves full in-memory precision throughout your business logic, converting only when producing external output.
-2. **Use an Advanced Serializer (such as `simplejson`):**  
-   Instead of the standard library, use alternative packages that natively recognize and serialize `Decimal` objects to JSON numbers without custom wrapper code.
-3. **Data Sanitization Pipeline Before Handoff:**  
-   If the data retrieved from DynamoDB needs to be forwarded to other downstream services (e.g., returned via FastAPI, pushed to a Celery queue, or stored in MongoDB), the safest approach is running it through a recursive normalization function to sanitize all `Decimal` values into native Python numbers before leaving the database integration layer.
+def encode_decimal(value):
+    if isinstance(value, Decimal):
+        return str(value)
+    raise TypeError(f"Cannot encode {type(value).__name__} as JSON")
+
+
+sample = {"price": Decimal("3000.50")}
+print(json.dumps(sample, default=encode_decimal))
+# {"price": "3000.50"}
+```
 
 ---
 
-## Deep Dive 3: The `FilterExpression` Illusion and the True Cost of `Scan` in Production
+## Deep Dive 3: The Cost of Scan and FilterExpression
 
-One of the most widespread and financially destructive misconceptions in DynamoDB is:
+### Read capacity depends on the items read
 
-> *"I provided conditions in `FilterExpression`, and the server only returned the 5 records I need, so I only pay read capacity for those 5 records."*
+If a full scan evaluates 10 GB of table data and the filter leaves 50 MB of results, capacity is based on the items evaluated across all pages. `FilterExpression` does not reduce the read capacity used by that scan. The read type also matters. An eventually consistent read uses half the capacity of a strongly consistent read for the same read size. [AWS read operations](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/read-write-operations.html) · [AWS guide to DynamoDB Scan](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Scan.html)
 
-This illusion is completely at odds with how DynamoDB actually operates.
+To see what a script consumes, pass `ReturnConsumedCapacity="TOTAL"` and record `ConsumedCapacity` on each response. Provisioned tables use read capacity units (RCUs). On-demand tables are billed in read request units (RRUs). Repeated full scans can increase cost and compete with other reads for throughput. Smaller pages and a controlled rate can reduce sudden load, but a full scan still reads through the table. [AWS best practices for Scan](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-query-scan.html)
 
-### The Raw Reality of Read Capacity Units (RCUs)
-DynamoDB charges you based on the **raw volume of data read from physical disk partitions**, not the filtered payload returned to your client over the wire:
+### When to use Query or Export to S3
 
-* Suppose your table holds **10 GB** of data.
-* You execute a `Scan` with a `FilterExpression` to search for products under brand X (which only account for **50 MB** of the table).
-* DynamoDB iterates through all storage partitions, reads the entire **10 GB of raw data**, applies the filter in server memory, and streams back just 50 MB.
-* **The AWS Bill:** You are billed for RCUs consumed across the full **10 GB read**, down to the last byte!
-
-```text
-┌─────────────────────────────────────────────────────────────┐
-│                    DYNAMODB STORAGE PARTITIONS              │
-│ [Partition 1: 2.5GB] [Partition 2: 2.5GB] [Partition 3: ...]│
-└─────────────────────────────────────────────────────────────┘
-                                ▲
-                         table.scan(...)
-              (Reads and consumes RCUs for entire 10GB)
-                                │
-                      ┌─────────────────────┐
-                      │  FilterExpression   │
-                      │  (Discards 9.95GB)  │
-                      └─────────────────────┘
-                                ▼
-                      Only returns 50MB to Client!
-```
-
-### Two Operational Hazards of Scan Abuse
-
-1. **Cost Explosion:**  
-   If your table is configured in **On-Demand** mode (`PAY_PER_REQUEST`), running a scan across a multi-gigabyte table in an automated script can cost tens of dollars per execution. If that script runs via a cron job every 15 minutes, your end-of-month cloud invoice will be a catastrophic surprise.
-2. **Table Throttling and Application Outages (Throttling Blast Radius):**  
-   If the table runs in **Provisioned** mode, read capacity is fixed per second (e.g., 100 RCU/sec). An aggressive table-wide scan will instantly deplete the partition's available throughput. Consequently, production web applications or user-facing APIs trying to perform single-item reads or writes will be rejected with `ProvisionedThroughputExceededException`. An internal reporting script just took down your core customer service!
-
-### When Is `Scan` Acceptable, and What Are the Standard Alternatives?
-
-* **When is Scan acceptable?**  
-  Only for very small lookup/configuration tables (under a few megabytes), in non-production environments (Dev/Staging), or during scheduled off-peak maintenance batch jobs equipped with strict rate-limiting.
-* **Alternative 1: Primary Key Redesign and `Query` Operations**  
-  In DynamoDB, `Query` is the most efficient operation because it jumps directly to the target partition using the Partition Key and reads only the relevant range defined by the Sort Key. Zero extraneous bytes are read.
-* **Alternative 2: Global Secondary Indexes (GSIs)**  
-  If you frequently need to filter by a non-primary key attribute (such as category or status), define a GSI with that attribute as the Partition Key. You can then execute a targeted `Query` against the index instead of scanning the whole table.
-* **Alternative 3: DynamoDB Export to Amazon S3 (Zero-RCU Impact)**  
-  When you need to extract an entire large table (tens of GBs or TBs) for analytics, reporting, or data lake ingestion, never write a custom Boto3 scan loop. Leverage AWS's native **DynamoDB Export to S3** feature. It reads directly from internal storage snapshots and writes to S3 as Parquet or JSON **without consuming a single RCU** from the active table and with zero impact on production traffic.
+- Use `Query` when you know the partition key. A sort key condition can further narrow the items read. [AWS key conditions for Query](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.KeyConditionExpressions.html)
+- If the app often looks up products by category or another non-key attribute, consider a global secondary index (GSI) that supports that access pattern. Include the extra index storage and write costs when comparing options.
+- For a large export, DynamoDB Export to S3 requires point-in-time recovery (PITR). It runs asynchronously and does not consume table read capacity. It writes **DynamoDB JSON** or **Amazon Ion**. To use Parquet, convert the export in a later step. Export and S3 charges still apply. [AWS guide to DynamoDB Export to S3](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/S3DataExport.HowItWorks.html)
 
 ---
 
 ## Summary & Architectural Takeaways
 
-Working with cloud services and distributed databases requires more than memorizing SDK function calls or writing a quick local script. Understanding the internal storage and execution model is what separates amateur code from production-grade engineering:
+| Topic | What to check | What to do |
+| --- | --- | --- |
+| Pagination | A page can have no matching items and still return a key | Pass the key to the next request until it is empty or absent |
+| Number format | The Boto3 resource returns `Decimal` | Choose an output format that matches the consumer's precision needs |
+| Filtered reads | The filter runs after DynamoDB reads the page | Check `ConsumedCapacity` and use `Query` when the access pattern fits |
+| Large exports | Export to S3 requires PITR | Choose DynamoDB JSON or Amazon Ion, then convert if needed |
 
-| Dimension | Common Assumption | DynamoDB Architectural Reality |
-|---|---|---|
-| **Pagination** | Break the loop when the `Items` array is empty | Paginate via `LastEvaluatedKey`. An empty `Items` list does not mean the scan is finished. |
-| **Numeric Types** | Expect native integers or floats | Boto3 enforces `Decimal` to guarantee 38-digit precision, requiring explicit serialization handling. |
-| **Data Filtering** | Assume `FilterExpression` reduces read capacity costs | RCUs are charged for 100% of raw data read from disk prior to filtering. Filters only reduce network bandwidth. |
-| **Bulk Extraction** | Use sequential `Scan` loops to dump tables | Use indexed `Query`, or switch to `DynamoDB Export to S3` for cost efficiency and zero-RCU production impact. |
-
-> *"Understanding the distributed storage mechanisms under the hood matters far more than memorizing SDK syntax. When you respect how cloud services are engineered, your solutions become resilient, scalable, and cost-effective."*
-
-Hopefully, this deep dive provides you with the architectural clarity needed to design, operate, and extract data from Amazon DynamoDB reliably—without unwelcome runtime exceptions or surprise cloud bills!
+I would check the pagination loop first, then the number format and read capacity. These three checks tell me whether the export is complete and how much work it creates for the table.
 
 ## Published post
 

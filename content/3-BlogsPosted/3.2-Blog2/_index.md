@@ -69,7 +69,7 @@ Aurora PostgreSQL Cluster
     Amazon S3 / S3 Tables / AWS Glue Data Catalog (Parquet & Iceberg)
 ```
 
-In this architecture, historical data is exposed as a **PostgreSQL Foreign Table** backed by the `aurora_analytics` extension. When a query references both a native table and a foreign table, the Aurora Postgres planner delegates the analytical heavy lifting to DuckDB.
+The foreign table describes historical data in S3. Aurora PostgreSQL chooses how much of a query it can send to DuckDB. Depending on the SQL, DuckDB can run the full query or scan the foreign table while PostgreSQL handles the remaining operations. Use `EXPLAIN VERBOSE` to check which plan the query uses. [AWS execution plan guide](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-analytics-execution-plan.html)
 
 Let's run through the experiments and examine what happens when this architecture meets real-world pressures.
 
@@ -81,7 +81,7 @@ Let's run through the experiments and examine what happens when this architectur
 
 In a retail system, you need to display currently processing orders alongside a customer's lifetime purchase volume.
 
-To try the SQL example, use a supported Aurora PostgreSQL version, enable and install `aurora_analytics`, and give the DB cluster IAM access to the source data. The example assumes the `analytics` schema already exists and the Parquet files match the column definitions. [AWS prerequisites](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-analytics-prerequisites.html)
+To try the SQL example, use a supported Aurora PostgreSQL version, enable and install `aurora_analytics`, and give the DB cluster IAM access to the source data. The example assumes the `analytics` schema and local `orders` table already exist. Replace the S3 URI with your data location. The Parquet files must match the column definitions and contain one summary row per customer for this join. [AWS prerequisites](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-analytics-prerequisites.html)
 
 Create a foreign table that points to the S3 prefix for purchase history.
 
@@ -116,13 +116,13 @@ WHERE o.order_status = 'PROCESSING';
 
 ### What You Gain
 
-1. **Zero Data Movement:** No Glue ETL scripts, zero scheduling orchestration, and no double-paying for gigabytes or terabytes of duplicated storage inside Aurora.
+1. **No extra copy into Aurora.** This query reads history in S3 directly, so it can avoid the ETL step that copies that data into Aurora. The source still needs to produce the historical data.
 2. **Freshness.** The next query can discover new Parquet files in the S3 prefix. If an existing Parquet file is overwritten, an open connection may briefly read the old data. For Iceberg, the query reads the snapshot it selects. [AWS guide to cache and data freshness](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-analytics-resource-management.html)
 3. **Operational Simplicity:** Developers interact with a single Postgres endpoint using standard SQL dialects and familiar ORMs.
 
 ### The Catch
 
-The data isn't missing; the **compute burden has simply moved**. Instead of a decoupled serverless Glue worker parsing Parquet files at 2:00 a.m., your primary Aurora database compute is now reading S3 objects, decompressing Snappy/ZSTD buffers, and constructing hash tables on demand.
+The Aurora instance that runs the query reads S3 objects and processes the result. That work uses CPU, memory, and sometimes local storage on the instance.
 
 ### Verdict
 
@@ -161,19 +161,7 @@ AWS documents that the cache is cleared when the DB instance restarts or fails o
 
 By default, Aurora PostgreSQL reserves about two-thirds of instance memory for `shared_buffers`, which caches native database pages for OLTP.
 
-Foreign table queries **do not use `shared_buffers`**.
-
-Instead, Aurora manages memory for DuckDB analytics using a dedicated parameter: `aurora_analytics.query_mem`.
-
-```text
-┌──────────────────────────────────────────────────────────────┐
-│                  Aurora Instance Total RAM                   │
-├──────────────────────────────────────┬───────────────────────┤
-│    shared_buffers (~2/3)       │  Remaining RAM        │
-│   (OLTP tables, indexes, bufferpool) │  ├── OS / Backend     │
-│                                      │  └── query_mem        │
-└──────────────────────────────────────┴───────────────────────┘
-```
+The DuckDB scan uses its own working memory. The `aurora_analytics.query_mem` setting limits the memory available to each analytical query. Native PostgreSQL table reads can still use `shared_buffers` when a query joins local data with the foreign table. [AWS guide to Aurora Analytics resource management](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-analytics-resource-management.html)
 
 Because `shared_buffers` dominates RAM, the memory budget available for large hash-joins and group-by aggregations is surprisingly tight.
 
@@ -181,7 +169,7 @@ Because `shared_buffers` dominates RAM, the memory budget available for large ha
 
 1. **Disk Spilling:** DuckDB spills intermediate hash tables, sort buffers, and uncompressed columns onto the instance's **local storage**.
 2. **I/O contention.** Spill files and the read cache share the instance's local storage. Heavy spilling can slow other workloads on the same instance.
-3. **Thrashing & Query Aborts:** If local storage fills up or system-wide memory pressure triggers an Out-Of-Memory (OOM) threshold, Aurora cancels the query with an error or degrades severely in throughput.
+3. **Query errors and cancellation.** If spill files fill local storage, the query can fail. Aurora may also cancel a query when the instance is under critical memory pressure.
 
 ### Verdict
 
@@ -229,7 +217,7 @@ Before redesigning your architecture around DuckDB foreign tables, you must test
 Foreign tables in Aurora Analytics are strictly read-only:
 - The foreign table does not support writes with `INSERT INTO ft_purchase_history ...`.
 - It also does not support `UPDATE`, `DELETE`, `TRUNCATE`, or `COPY FROM`.
-If your application needs to write back or mutate lakehouse data, you still need Iceberg catalog tools, Spark, or Athena.
+To update the source, write new Parquet files to S3 or use a tool that writes to the source Iceberg table.
 
 ### 2. Missing Data Type Mappings
 
@@ -249,9 +237,7 @@ Aurora supports `JSON` and `UUID` as foreign-table column types. It does not sup
 
 ## Experiment 6: What Happens to the AWS Bill?
 
-AWS documentation states that the `aurora_analytics` feature itself carries **no additional software license charge**.
-
-However, "zero feature cost" does not mean "zero infrastructure cost."
+AWS lists this feature at no extra charge. Aurora compute and Amazon S3 usage are still billed under their usual pricing.
 
 ```text
 Traditional ETL Model Costs:
@@ -261,7 +247,7 @@ Traditional ETL Model Costs:
 Direct DuckDB Query Model Costs:
   - Aurora ACU (Serverless v2) or Provisioned DB Instance Compute
   - Amazon S3 API requests, such as GET and LIST
-  - Local storage use for spill files and cache
+  - Local storage demand for spill files and cache
 ```
 
 ### The Cost Trap with Aurora Serverless v2
@@ -315,7 +301,7 @@ A junior engineer looks at the new Aurora DuckDB release and says:
 
 A staff architect looks at the exact same release and asks:
 
-> **"If an un-indexed query scans a 500GB S3 table on our reader during peak Black Friday traffic, what happens to our primary instance's transaction logs and replication lag?"**
+> **"If a query reads a large share of a 500 GB S3 dataset during Black Friday, how much CPU and local storage does it use on the analytics reader?"**
 
 True architectural thinking begins when you look past the feature announcement and plan for the operational trade-offs underneath.
 

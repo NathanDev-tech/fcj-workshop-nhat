@@ -12,10 +12,10 @@ pre: " <b> 3.1. </b> "
 
 Khi mới học AWS, mình thường nhớ từng service theo kiểu:
 
-**EC2 = Compute**</br>
-**RDS = Database**</br>
-**ALB = Load Balancing**</br>
-**CloudWatch = Monitoring**</br>
+- EC2 để chạy ứng dụng
+- RDS để quản lý cơ sở dữ liệu
+- ALB để cân bằng tải
+- CloudWatch để giám sát
 
 Nhưng càng học nhiều, mình càng thấy chỉ nhớ định nghĩa service là chưa đủ.
 
@@ -27,15 +27,15 @@ Và mình thử một cách học khác:
 
 > **Nếu bỏ từng service ra khỏi architecture thì chuyện gì xảy ra?**
 
-## Architecture / Bối cảnh
+## Kiến trúc và bối cảnh
 
-**Route 53 → CloudFront → WAF → VPC → ALB → Auto Scaling EC2 → RDS Multi-AZ**
+Route 53 phân giải tên miền về CloudFront, nơi Web ACL của AWS WAF kiểm tra yêu cầu. CloudFront dùng ALB công khai làm origin. ALB chuyển yêu cầu đến các EC2 instance trong Auto Scaling group. Ứng dụng trên EC2 kết nối với RDS Multi-AZ.
 
 Bên cạnh đó là **IAM, CloudWatch, Internet Gateway và NAT Gateway** để xử lý access, monitoring và network
 
-![Architecture Diagram](/fcj-workshop-nhat/images/archnew.png)
+![Sơ đồ kiến trúc AWS](/fcj-workshop-nhat/images/archnew.png)
 
-Mình gọi đây là **"production-ready architecture"** — đủ để phục vụ traffic thật, đủ để không bị đánh thức lúc 3 giờ sáng quá thường xuyên, và đủ bảo mật để không bị bypass bởi các attack cơ bản.
+Mình dùng sơ đồ này để học cách các dịch vụ phối hợp trong một hệ thống web. Mỗi tình huống giả định mình bỏ một thành phần và giữ nguyên cấu hình còn lại, trừ khi có nêu phương án thay thế.
 
 Bây giờ, hãy bắt đầu tháo dỡ từng lớp.
 
@@ -45,28 +45,21 @@ Trước khi nói về CloudFront hay ALB, cần hiểu Internet Gateway (IGW) �
 
 ### IGW làm gì?
 
-IGW là **cổng duy nhất** kết nối VPC với internet. Không có IGW, VPC của bạn là một mạng nội bộ hoàn toàn cô lập — không có gì vào được, không có gì ra được.
+Internet Gateway kết nối VPC với internet. Subnet là public khi route table có route đến IGW. Tài nguyên muốn kết nối internet trực tiếp qua IPv4 còn cần địa chỉ IPv4 công khai và các rule mạng cho phép lưu lượng. Trong sơ đồ, CloudFront dùng ALB công khai làm origin. [Tài liệu AWS về Internet Gateway](https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html)
 
-Điều quan trọng mà nhiều người nhầm: **CloudFront không kết nối thẳng vào ALB**. CloudFront là edge service nằm bên ngoài VPC, và khi nó cần forward request đến ALB origin — nó đi qua internet bình thường, qua IGW, rồi mới vào đến ALB trong Public Subnet.
-
-Luồng đúng:
-
-```
-CloudFront → [Internet] → Internet Gateway → ALB (Public Subnet trong VPC)
+```text
+Người dùng → CloudFront (gắn Web ACL) → ALB công khai → EC2 trong private subnet
 ```
 
 ### Nếu bỏ IGW thì sao?
 
-CloudFront không thể gọi vào ALB. Mọi request đến CloudFront sẽ nhận về lỗi 502 Bad Gateway — origin unreachable. Toàn bộ hệ thống offline với người dùng, dù EC2 và RDS vẫn đang chạy bình thường bên trong VPC.
+Nếu public subnet mất route tới IGW, các yêu cầu cần đi từ CloudFront tới ALB công khai có thể thất bại. Public NAT Gateway trong sơ đồ cũng mất đường ra internet. Các kết nối nội bộ VPC vẫn có thể hoạt động.
 
-Ngoài ra, NAT Gateway — thứ cho phép EC2 trong private subnet ra internet để cập nhật OS và gọi external API — cũng mất đường ra. EC2 hoàn toàn bị cô lập.
+### Kết luận
 
-### Verdict
+IGW cần cho đường internet công khai trong sơ đồ này. Khi kiểm tra sự cố, mình sẽ xem cả route table lẫn rule mạng.
 
-IGW không phải là "optional component". Nó là nền tảng bắt buộc. Không có IGW, public subnet không có ý nghĩa gì.
-
-> **"Internet Gateway không làm gì fancy — nó chỉ là cánh cửa. Nhưng không có cánh cửa, căn nhà là nhà tù."**
-
+---
 
 ## Thử nghiệm 2: Nếu bỏ NAT Gateway?
 
@@ -79,238 +72,148 @@ EC2 instances trong Private Subnet không có public IP. Đây là thiết kế 
 - Pull Docker images từ Docker Hub
 - Kết nối AWS services qua public endpoint
 
-NAT Gateway đứng ở Public Subnet, có Elastic IP, và "đại diện" cho EC2 khi giao tiếp với internet. EC2 gửi request ra ngoài → NAT Gateway thay thế source IP bằng Elastic IP của nó → request đi ra ngoài qua IGW.
+Sơ đồ dùng public NAT Gateway theo AZ, đặt trong public subnet và có Elastic IP. Route table của private subnet chuyển lưu lượng IPv4 ra internet đến NAT Gateway. NAT Gateway gửi lưu lượng qua IGW, nơi Elastic IP được dùng cho kết nối ra internet. [Tài liệu AWS về NAT Gateway](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-scenarios.html)
 
-**Tại sao NAT Gateway phải ở Public Subnet?** Vì nó cần Elastic IP (public IP) để giao tiếp với internet, và chỉ Public Subnet mới có route đến IGW.
+**Tại sao public NAT Gateway trong sơ đồ nằm ở public subnet?** Subnet này có route IPv4 mặc định đến IGW. Private subnet có route mặc định trỏ về NAT Gateway.
 
 ### Nếu bỏ NAT Gateway thì sao?
 
-EC2 trong Private Subnet mất hoàn toàn outbound internet. Ngay lập tức:
+EC2 trong private subnet mất đường ra internet qua NAT Gateway. Nếu không có đường thay thế, các tác vụ sau có thể bị gián đoạn:
 
 - Không update được OS → security vulnerabilities tích lũy theo thời gian
 - Không gọi được external API → nhiều tính năng app bị broken
 - Không pull được Docker image mới → deployment bị chặn
 - Không kết nối được một số AWS services (những service không có VPC Endpoint)
 
-Hệ thống vẫn phục vụ được user request vào — ALB nhận traffic, forward cho EC2, EC2 xử lý và trả về. Nhưng bất kỳ tính năng nào cần EC2 **đi ra ngoài** đều fail silently.
+Hệ thống vẫn phục vụ được user request vào — ALB nhận traffic, forward cho EC2, EC2 xử lý và trả về. Các tính năng gọi dịch vụ bên ngoài có thể báo lỗi hoặc chờ đến khi hết thời gian kết nối.
 
 ### "Thì để EC2 trong Public Subnet cho xong"
 
-Đây là giải pháp tệ hơn. EC2 trong Public Subnet có public IP, có nghĩa là attacker có thể tấn công thẳng vào EC2, bypass ALB và WAF. Bạn đánh đổi $32/tháng (chi phí NAT Gateway) lấy một bề mặt tấn công lớn hơn nhiều.
+Nếu cấp public IP cho EC2 và mở cổng ứng dụng ra internet, máy có thể nhận yêu cầu trực tiếp. Giữ EC2 trong private subnet và chỉ cho phép cổng ứng dụng từ security group của ALB giúp giới hạn đường truy cập.
 
-### Kiến trúc đúng trong sơ đồ
+### Đường đi của lưu lượng
 
-Trong sơ đồ bạn vẽ, NAT Gateway nằm trong Public Subnet và có mũi tên từ **EC2 Private Subnet ra ngoài qua NAT Gateway rồi qua IGW** — đây chính xác là luồng outbound của EC2. NAT Gateway không nhận traffic từ internet vào — nó chỉ cho EC2 đi ra.
+Yêu cầu từ người dùng đi qua ALB. EC2 dùng NAT Gateway cho lưu lượng do nó khởi tạo ra internet. Để tăng khả năng chịu lỗi khi dùng NAT Gateway theo AZ, có thể đặt một NAT Gateway trong từng AZ và định tuyến private subnet qua NAT Gateway cùng AZ.
 
-### Verdict
+### Kết luận
 
-NAT Gateway là "silent protector" — bạn không thấy nó làm gì cho đến khi nó không có mặt và mọi thứ bắt đầu vỡ.
+Mình sẽ kiểm tra riêng đường vào qua ALB và đường gọi dịch vụ bên ngoài trước khi kết luận ứng dụng còn hoạt động đến đâu.
 
-> **"Bỏ NAT Gateway để tiết kiệm $32/tháng — rồi bạn dùng $300/giờ engineering time để debug tại sao EC2 không gọi được payment API."**
+---
 
 ## Thử nghiệm 3: Nếu bỏ CloudFront?
 
 ### CloudFront làm gì trong kiến trúc này?
 
-Nhìn vào sơ đồ, CloudFront nằm giữa Route 53 và Internet Gateway — và WAF được gắn trực tiếp vào nó (attaches to / protects). CloudFront đảm nhận nhiều việc cùng lúc:
+CloudFront nhận HTTPS tại edge và lưu cache tệp tĩnh theo cache policy. Khi đã có bản phù hợp trong cache, CloudFront có thể trả ảnh, CSS hoặc JavaScript mà không gọi ALB. Web ACL gắn vào distribution kiểm tra yêu cầu đi qua điểm này.
 
-**TLS termination tại edge.** User kết nối HTTPS đến CloudFront edge location gần nhất (Singapore, Tokyo, Sydney...). Certificate SSL được xử lý tại đây — không phải tại ALB trong region. Điều này có nghĩa là TLS handshake nhanh hơn vì edge gần user hơn.
-
-**CDN caching.** Static assets (images, CSS, JS, fonts) được cache tại edge. Khi user request file đó lần thứ hai, CloudFront trả về từ cache — không cần đi vào ALB, không cần EC2 xử lý. Giảm latency từ 200ms xuống còn ~20ms cho cached content.
-
-**Entry point duy nhất cho WAF.** Vì WAF được attach vào CloudFront, toàn bộ traffic đều phải đi qua WAF trước khi vào ALB. Không có đường tắt.
-
-**Che giấu ALB origin.** User không biết ALB domain là gì. Họ chỉ thấy domain CloudFront. Kết hợp với ALB Security Group chỉ cho phép CloudFront prefix list — bạn có thể chắc chắn rằng request đến ALB đều đã qua CloudFront.
+Để hạn chế truy cập thẳng vào ALB công khai, AWS hướng dẫn dùng managed prefix list cho lưu lượng từ CloudFront kết hợp với custom origin header được kiểm tra ở ALB listener. Prefix list dùng chung cho lưu lượng đến origin từ các distribution CloudFront. [Tài liệu AWS về giới hạn truy cập ALB origin](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/restrict-access-to-load-balancer.html)
 
 ### Nếu bỏ CloudFront thì sao?
 
-Luồng trở thành: Route 53 → IGW → ALB trực tiếp.
+Để website tiếp tục phục vụ, nhóm cần điểm vào thay thế, chẳng hạn ALB có listener và chứng chỉ phù hợp cùng bản ghi DNS trỏ đến ALB. Tệp tĩnh mất cache tại edge của CloudFront. Nếu vẫn dùng AWS WAF ở điểm vào, nhóm có thể gắn Web ACL phạm vi Regional vào ALB. [Tài liệu AWS về phạm vi Web ACL](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-associating-aws-resource.html)
 
-**WAF mất điểm bám.** WAF không thể đứng độc lập trong luồng traffic. Khi không có CloudFront, WAF phải attach vào ALB — điều này vẫn được, nhưng bạn mất lợi thế edge filtering. Request độc hại đi vào tận region rồi mới bị chặn — tốn bandwidth và tăng chi phí.
+### Kết luận
 
-**Latency tăng cho global users.** User ở Hà Nội kết nối HTTPS đến ALB ở Singapore — TLS handshake phải đi toàn bộ đường đó. Với CloudFront, TLS handshake xảy ra tại Hanoi PoP — nhanh hơn đáng kể.
+Khi chuyển sang ALB trực tiếp, mình cần kiểm tra lại DNS, TLS, nơi áp dụng rule WAF và cách phục vụ tệp tĩnh.
 
-**Static content không được cache.** Mỗi request cho image hay CSS đều phải vào đến EC2. Tưởng tượng 10,000 users đồng thời request cùng 1 logo file — với CloudFront, chỉ có 1 request đến EC2, còn lại 9,999 request được serve từ cache.
+---
 
-**ALB domain bị expose.** Không có CloudFront làm proxy, ALB DNS name có thể bị discover qua nhiều cách (certificate transparency logs, network scanning). Attacker có thể bypass WAF bằng cách hit ALB trực tiếp.
+## Thử nghiệm 4: Nếu bỏ AWS WAF?
 
-### Verdict
+### WAF làm gì và tại sao gắn vào CloudFront?
 
-CloudFront không chỉ là "CDN để tăng tốc". Trong kiến trúc này, nó là security layer, performance layer, và abstraction layer cùng một lúc.
-
-> **"Bỏ CloudFront = bỏ khiên che + bỏ cache + expose origin. Ba cái giá đó cộng lại đắt hơn nhiều so với $10–50/tháng CloudFront charge."**
-
-## Thử nghiệm 3: Nếu bỏ WAF?
-
-### WAF làm gì và tại sao attach vào CloudFront?
-
-Trong sơ đồ của bạn, WAF nằm bên dưới CloudFront với label "attaches to / protects" — đây là cách thể hiện đúng. WAF không đứng trong luồng traffic như một service riêng biệt. Nó là một Web ACL (Access Control List) được AWS gắn vào CloudFront distribution.
-
-Mỗi request đến CloudFront sẽ được WAF inspect trước khi CloudFront quyết định forward hay block.
-
-WAF với AWS Managed Rules bảo vệ bạn khỏi:
-- **SQL Injection**: `'; DROP TABLE users; --` trong query parameters
-- **Cross-Site Scripting (XSS)**: `<script>document.cookie</script>` trong form inputs
-- **Known bad IPs**: IP của các botnet, scanner, known attackers
-- **Request flooding**: rate limiting để chống DDoS ở Layer 7
+Trong sơ đồ, Web ACL được gắn vào CloudFront distribution. Tùy các rule đã bật, AWS WAF có thể kiểm tra mẫu SQL injection, XSS, địa chỉ IP trong danh sách và lưu lượng vượt ngưỡng của rate-based rule. [Tài liệu AWS về liên kết Web ACL](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-associating-aws-resource.html)
 
 ### Nếu bỏ WAF thì sao?
 
-**Ngắn hạn:** Hệ thống vẫn chạy bình thường. WAF không ảnh hưởng đến latency hay throughput của legitimate traffic.
+Website vẫn có thể chạy, nhưng các yêu cầu không còn qua bộ rule WAF tại CloudFront. Ứng dụng vẫn cần xác thực, phân quyền và kiểm tra dữ liệu đầu vào.
 
-**Trung hạn:** Bạn trở thành target dễ tấn công hơn. SQL Injection, XSS, và credential stuffing attack không cần kỹ năng cao — có sẵn tool tự động. Không có WAF, những request đó đi thẳng vào app.
+### Kết luận
 
-**Dài hạn:** Một SQL Injection thành công có thể dump toàn bộ database. Một XSS attack thành công có thể steal session cookies của admin. Chi phí của một data breach — về tài chính, về reputation, về thời gian xử lý — vượt xa nhiều năm bill WAF.
+Khi vẽ sơ đồ, mình đặt Web ACL cạnh CloudFront và dùng đường liên kết để chỉ rõ tài nguyên được bảo vệ.
 
-### Sai lầm hay gặp: đặt WAF sai chỗ
+---
 
-Nhiều người khi mới học vẽ WAF như một block riêng biệt trong luồng traffic, ví dụ:
-
-```
-CloudFront → WAF → IGW → ALB   ← SAI, không thể thực hiện được
-```
-
-WAF không thể "đứng giữa" hai service như vậy. Trong AWS, WAF phải được **associate** vào một resource cụ thể: CloudFront, ALB, API Gateway, hoặc AppSync. Nó là một layer của resource đó, không phải một proxy riêng.
-
-Cách đúng trong sơ đồ của bạn — WAF gắn vào CloudFront, bảo vệ từ bên trong — là cách thể hiện chính xác về mặt kỹ thuật.
-
-### Verdict
-
-WAF là một trong những service rẻ nhất so với giá trị nó mang lại. AWS Managed Rules tốn khoảng $5–20/tháng. Một lần bị SQL Injection thành công tốn bạn nhiều hơn thế gấp trăm lần.
-
-> **"Không có WAF không có nghĩa là không bị tấn công. Nó chỉ có nghĩa là bạn không biết mình đang bị tấn công."**
-
-## Thử nghiệm 3: Nếu bỏ ALB?
+## Thử nghiệm 5: Nếu bỏ ALB?
 
 ### ALB làm gì trong kiến trúc này?
 
-ALB nằm trong Public Subnet, nhận traffic từ IGW (forwarded từ CloudFront), và phân phối xuống EC2 instances trong Private Subnet. Nó đảm nhận:
+ALB nhận yêu cầu từ CloudFront và phân phối cho các EC2 instance đã đăng ký với target group. EC2 trong private subnet có thể dùng security group chỉ cho phép cổng ứng dụng từ security group của ALB.
 
-**Health-check routing.** ALB liên tục ping từng EC2 instance (ví dụ `/health` endpoint mỗi 30 giây). Khi EC2 trả về lỗi 3 lần liên tiếp, ALB ngay lập tức ngừng gửi traffic đến instance đó. Không cần operator can thiệp.
-
-**SSL termination giữa CloudFront và EC2.** Kết nối CloudFront → ALB là HTTPS. ALB có thể terminate SSL ở đây và forward HTTP sang EC2 trong private subnet (acceptable vì đây là private network), hoặc forward HTTPS tiếp (end-to-end TLS).
-
-**Connection draining.** Khi một EC2 bị mark để terminate (bởi ASG scale-in hay deployment), ALB ngừng gửi request mới vào instance đó, nhưng vẫn chờ các request đang xử lý hoàn thành trước khi drain. Zero-downtime deployment.
-
-**Entry point duy nhất cho Private Subnet.** EC2 không có public IP — chỉ có ALB mới có thể tiếp cận chúng. Security Group của EC2 chỉ allow inbound từ ALB Security Group.
+- Khi target group còn target healthy, ALB thường định tuyến đến các target đó. Nếu tất cả target đã đăng ký trong các AZ đang bật đều unhealthy, ALB có thể fail open và tiếp tục định tuyến đến chúng. [Tài liệu AWS về ALB health check](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html)
+- ALB có thể kết thúc kết nối TLS, sau đó chuyển tiếp bằng HTTP hoặc HTTPS tùy cấu hình.
+- Khi bỏ target khỏi target group, deregistration delay cho phép các yêu cầu đang xử lý có thời gian hoàn tất.
 
 ### Nếu bỏ ALB thì sao?
 
-Khi không có ALB, bạn phải trỏ Route 53 hoặc CloudFront thẳng vào EC2. Hai lựa chọn:
+CloudFront cần origin khác. Ví dụ, dùng một EC2 làm origin sẽ mất khả năng phân phối yêu cầu qua nhiều EC2 của ALB. Nếu đưa nhiều EC2 ra làm điểm vào, nhóm phải thiết kế lại DNS, health check và quy tắc truy cập.
 
-**Option A — Route 53 round-robin DNS đến nhiều EC2 IP.** EC2 phải có public IP (hoặc Elastic IP). Security Group phải mở port 443 ra public. Khi EC2-1 crash lúc 2 giờ sáng, DNS TTL vẫn còn 60–300 giây — 50% users tiếp tục gửi request vào EC2 đã chết và nhận lỗi trong toàn bộ thời gian TTL đó.
+### Kết luận
 
-**Option B — CloudFront origin trỏ vào 1 EC2 Elastic IP.** Không có load balancing thực sự. Mọi traffic vào 1 EC2. Khi EC2 đó chết — toàn bộ hệ thống offline.
+Bỏ ALB chuyển trách nhiệm phân phối lưu lượng và kiểm tra target sang thiết kế thay thế.
 
-Ngoài ra: EC2 phải có public IP, tức là bạn mất đi lớp bảo vệ "EC2 không thể bị access trực tiếp từ internet".
+---
 
-### Verdict
-
-ALB tốn khoảng $18–25/tháng. Nhưng nó là tầng trung gian không thể thiếu giữa internet và private subnet.
-
-> **"ALB không chỉ là load balancer — nó là người gác cổng của Private Subnet."**
-
-
-## Thử nghiệm 4: Nếu bỏ Auto Scaling?
+## Thử nghiệm 6: Nếu bỏ Auto Scaling?
 
 ### Auto Scaling Group làm gì?
 
-Trong sơ đồ, 2 EC2 instances nằm trong một Auto Scaling Group (ASG) — được thể hiện bằng dashed border bao quanh chúng. ASG liên tục:
-
-- **Monitor health:** Nếu EC2 unhealthy (ALB health check fail), ASG terminate instance đó và launch instance mới thay thế
-- **Scale out:** Khi CPU > 70% (CloudWatch alarm), ASG launch thêm EC2 instances
-- **Scale in:** Khi tải giảm, ASG terminate bớt instance để tiết kiệm chi phí
-- **Distribute across AZs:** ASG đảm bảo instances được phân bổ đều ở cả 2 Availability Zone
+Auto Scaling Group (ASG) duy trì số EC2 theo cấu hình. ASG có thể tăng hoặc giảm số instance theo policy, phân bổ instance qua các AZ và thay instance không đạt health check. Để ASG thay EC2 theo trạng thái target của ALB, cần bật Elastic Load Balancing health checks cho group. [Tài liệu AWS về health check của Auto Scaling](https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html)
 
 ### Nếu bỏ Auto Scaling thì sao?
 
-Bạn chạy 2 EC2 cố định — luôn luôn, bất kể traffic là bao nhiêu.
+Ứng dụng vẫn có thể chạy trên một số EC2 cố định. Nếu tải tăng đột ngột, nhóm phải dựa vào dung lượng đã chuẩn bị hoặc bổ sung EC2 thủ công. Khi một instance hỏng, ALB có thể chuyển lưu lượng nếu còn target healthy, còn nhóm phải thay instance.
 
-**Traffic spike.** Traffic tăng gấp 5 lần: CPU hit 100%, response time từ 200ms → 8 giây, users abandon. Với ASG: 2 minutes để detect → 3 minutes để launch thêm → traffic được xử lý bình thường.
+### Kịch bản Black Friday
 
-**EC2 bị crash.** Instance die lúc 2 giờ sáng. Không có ASG: ai đó phải thức dậy, vào console, launch instance mới, đợi 3–5 phút, register vào ALB. Với ASG: toàn bộ việc đó xảy ra tự động trong vòng 3–5 phút mà không cần ai thức dậy.
+Ví dụ, cửa hàng bình thường chạy hai EC2 và có lượng truy cập tăng trong giờ khuyến mãi. ASG có thể bổ sung instance theo policy, trong giới hạn đã cấu hình. Thời gian ứng dụng sẵn sàng còn phụ thuộc vào lúc khởi động và health check.
 
-**Lãng phí chi phí ban đêm.** 3 giờ sáng traffic gần bằng 0 nhưng bạn vẫn trả tiền cho 2 instance. ASG có thể scale down xuống 1 instance trong giờ thấp điểm.
+### Kết luận
 
-**CloudWatch trở nên vô dụng hơn.** Auto Scaling phụ thuộc vào CloudWatch metrics. Nếu bỏ ASG, CloudWatch vẫn có giá trị cho observability, nhưng mất đi khả năng tự động hành động dựa trên metrics.
+Khi bỏ ASG, nhóm cần có cách thay instance lỗi và tăng dung lượng ứng dụng theo nhu cầu.
 
-### Kịch bản thực tế: Black Friday
+---
 
-Bạn có e-commerce app. Traffic ngày thường: 1,000 concurrent users. Black Friday 0:00: traffic nhảy lên 10,000.
-
-Với ASG: CPU alarm fire sau 2 phút → ASG launch thêm 8 instances trong 4 phút → hệ thống handle được → customers mua hàng bình thường.
-
-Không có ASG: 2 EC2 cố định bị overload ngay lập tức → response time 8 giây → conversion rate sụp đổ → bạn mất doanh thu của đêm sale quan trọng nhất năm.
-
-### Verdict
-
-Không có Auto Scaling = bạn là Auto Scaling. Bạn phải luôn sẵn sàng để làm việc đó thủ công — kể cả lúc 2 giờ sáng.
-
-> **"Auto Scaling không phải để tiết kiệm tiền. Nó để bạn ngủ ngon."**
-
-## Thử nghiệm 4: Nếu bỏ RDS và cài database trực tiếp trên EC2?
+## Thử nghiệm 7: Nếu bỏ RDS và cài database trực tiếp trên EC2?
 
 ### RDS Multi-AZ trong sơ đồ
 
-Trong sơ đồ, RDS nằm trong Private Subnet — không có public access, chỉ EC2 trong cùng VPC mới kết nối được. "Multi A-Z" nghĩa là AWS tự động tạo 1 Primary instance ở AZ1 và 1 Standby instance ở AZ2, với synchronous replication liên tục. Khi Primary fail, AWS promote Standby thành Primary trong vòng 60 giây — không cần operator can thiệp.
+Với cấu hình Multi-AZ DB instance, Amazon RDS duy trì một primary và một standby ở hai AZ. Standby phục vụ failover. Thời gian khôi phục phụ thuộc vào workload và quá trình phục hồi, nên ứng dụng cần xử lý việc kết nối lại. [Tài liệu AWS về failover RDS Multi-AZ](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html)
 
-### Nếu thay RDS bằng database cài trên EC2 thì sao?
+### Nếu dùng cơ sở dữ liệu tự quản trên EC2
 
-Bạn tiết kiệm được khoảng $80–100/tháng (RDS `db.t3.medium` Multi-AZ vs EC2 `t3.medium` tự cài Postgres).
+Nhóm sẽ phải tự thiết lập backup, thử khôi phục, cập nhật hệ điều hành và engine, rồi vận hành replication và failover nếu cần tính sẵn sàng cao. Nếu ứng dụng và database chạy chung một EC2, hai bên có thể tranh tài nguyên CPU, bộ nhớ hoặc lưu trữ.
 
-Nhưng đây là những gì bạn mất:
+### Kịch bản lỗi
 
-**Mất backup tự động.** RDS backup daily, giữ 7 ngày, có thể restore về bất kỳ point-in-time nào trong retention period. Với Postgres trên EC2, bạn phải tự viết backup script, tự schedule, tự test restore. 90% người quên test restore cho đến ngày thực sự cần dùng.
+Nếu EC2 chạy cả ứng dụng lẫn database bị hỏng, cả hai có thể gián đoạn. Với RDS, sự cố instance hoặc AZ có thể được xử lý bằng Multi-AZ failover. Nếu xóa nhầm dữ liệu, khả năng khôi phục phụ thuộc vào backup hoặc snapshot còn dùng được. [Tài liệu AWS về backup tự động của RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html)
 
-**Mất Multi-AZ failover.** EC2 nằm trong 1 AZ. AZ down hoặc EC2 bị terminate — database offline, app offline. Không có automatic failover. Recovery time: vài giờ, tùy lần backup cuối là khi nào.
+### Kết luận
 
-**Mất automated patching.** RDS tự patch trong maintenance window. Postgres trên EC2 sẽ dần lạc hậu — sau 1 năm, bạn đang chạy version có CVE công khai chưa được vá.
+Điểm đánh đổi khi tự quản là khối lượng vận hành database, gồm sao lưu, phục hồi và bảo trì.
 
-**"Noisy neighbor" problem.** Nếu app và DB cùng trên 1 EC2: app spike CPU → DB bị starved → query chậm → app timeout → cascade failure. Không có resource isolation.
+---
 
-**Bạn trở thành DBA.** Replication setup, vacuum scheduling, performance tuning, backup testing — tất cả là việc của bạn từ bây giờ.
-
-### Kịch bản thực tế
-
-Ai đó chạy `terraform destroy` nhầm. Hoặc EC2 bị spot instance reclaim. Nếu database nằm trên EC2 đó: toàn bộ data từ lần backup cuối đến lúc đó mất. Application và database down cùng lúc. Recovery time: 2–6 giờ.
-
-Với RDS: data vẫn còn nguyên, standby promote lên trong 60 giây, app reconnect. Total impact: dưới 2 phút.
-
-### Verdict
-
-$80–100/tháng tiết kiệm được từ việc dùng EC2 DB sẽ không đủ để bù cho 1 lần incident mất data.
-
-> **"RDS không cho bạn một database. Nó cho bạn một đội DBA — mà không cần tuyển dụng ai."**
-
-## Thử nghiệm 5: Nếu bỏ CloudWatch?
+## Thử nghiệm 8: Nếu bỏ CloudWatch?
 
 ### CloudWatch trong sơ đồ
 
-CloudWatch nằm ngoài VPC trong box "Monitoring & Audit" riêng — đây là vị trí đúng. Nó không nằm trong luồng traffic chính, nhưng nó quan sát tất cả: EC2, ALB, RDS, và thậm chí cả NAT Gateway bandwidth.
-
-CloudWatch là thứ khiến Auto Scaling hoạt động được. ASG không tự quyết định khi nào scale — nó dựa vào CloudWatch metric alarms. Khi bạn bỏ CloudWatch, bạn gián tiếp phá vỡ Auto Scaling.
+CloudWatch thu thập metric, log và gửi cảnh báo. Nhóm có thể xem CPU của EC2, tỷ lệ lỗi của ALB và metric kết nối của RDS. Một số policy của EC2 Auto Scaling cũng dựa trên metric và alarm của CloudWatch.
 
 ### Nếu bỏ CloudWatch thì sao?
 
-**Bạn bay mù.** CPU đang ở 95%? Bạn không biết cho đến khi server chết. Memory leak đang chạy ngầm? Bạn không biết cho đến khi OOM killer shutdown process. Deployment vừa rồi có làm tăng error rate không? Bạn không biết cho đến khi user complain.
-
-**Auto Scaling mất "mắt".** Không có CloudWatch metrics → ASG không thể fire scaling policy → traffic tăng mà không có thêm EC2. Bỏ CloudWatch = bỏ Auto Scaling luôn.
-
-**MTTD tăng từ phút lên giờ.** Mean Time to Detect — thời gian từ lúc có sự cố đến lúc ai đó biết — có thể tăng từ 2 phút (CloudWatch alarm fires) lên 2 giờ (user gửi email complain). Trong 2 giờ đó, bao nhiêu user đã trải qua lỗi?
-
-**Không có audit trail.** Sau incident: "Cái config change lúc 14:30 có gây ra outage lúc 14:45 không?" Không có logs → không bao giờ biết.
+Website vẫn có thể chạy. Nhóm mất các cảnh báo đã cấu hình và có ít dữ liệu hơn để xác định lỗi bắt đầu từ đâu. Policy scaling theo metric bị mất tín hiệu khi metric tương ứng không còn. Nếu muốn xác định ai đã gọi AWS API hay thay đổi cấu hình, dùng AWS CloudTrail để kiểm tra sự kiện quản trị. [Tài liệu AWS về CloudTrail](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html)
 
 ### Về chi phí
 
-CloudWatch basic metrics (CPU, network) là **miễn phí**. Custom metrics tốn $0.30/metric/tháng. Logs tốn $0.50/GB. Với một hệ thống production, toàn bộ CloudWatch cost thường dưới $15–20/tháng.
+Chi phí CloudWatch phụ thuộc vào loại và lượng metric, log, alarm và dashboard. [Bảng giá CloudWatch](https://aws.amazon.com/cloudwatch/pricing/)
 
-Không có trade-off thực sự ở đây. Lý do duy nhất để bỏ CloudWatch là không biết nó tồn tại.
+### Kết luận
 
-### Verdict
+Mình sẽ giữ metric và cảnh báo phục vụ xử lý sự cố, rồi theo dõi dung lượng log và chi phí theo nhu cầu thực tế.
 
-CloudWatch là service duy nhất trong list này mà mình không thể nghĩ ra lý do hợp lý để bỏ đi.
-
-> **"Bạn không thể cải thiện thứ bạn không đo được. Và bạn không thể sửa thứ bạn không thấy."**
+---
 
 ## Tổng kết nhanh - Architecture Thinking Framework
 
@@ -326,22 +229,22 @@ Khi đánh giá bất kỳ service nào trong kiến trúc:
 
 **2. "Nếu bỏ service này, ai phải làm việc đó thay?"** — Ownership. Ops team? Manual process? Không ai — và vấn đề trở nên vô hình?
 
-**3. "Trade-off có xứng đáng không?"** — Value vs Cost. $32/tháng NAT Gateway vs 1 lần engineer debug 4 tiếng. $100/tháng RDS vs 1 lần data loss.
+**3. Điểm đánh đổi có chấp nhận được không?** So sánh tiền dịch vụ với công sức vận hành, thời gian khôi phục và ảnh hưởng đến người dùng.
 
 ### Bảng tổng kết
 
-| Bỏ service | Hệ thống vẫn chạy? | Tác động trực tiếp | Ai gánh thay |
-|---|---|---|---|
-| Internet Gateway | Không | Toàn bộ hệ thống offline | Không ai — không sửa được |
-| NAT Gateway | Có (inbound OK) | EC2 mất outbound internet | Ops team debug tại sao app call API fail |
-| CloudFront | Có (degraded) | Mất cache, mất edge TLS, expose ALB origin | User chịu latency cao hơn, WAF phải chuyển sang ALB |
-| WAF | Có (unprotected) | Attack thẳng vào app | Security team xử lý breach |
-| ALB | Có (fragile) | 50% users lỗi khi 1 EC2 crash | DNS TTL + Ops team manual failover |
-| Auto Scaling | Có (rigid) | Traffic spike → server quá tải | Ops team scale tay lúc 2am |
-| RDS → EC2 DB | Có (risky) | EC2 die = app + data offline cùng lúc | Bạn — bạn là DBA bây giờ |
-| CloudWatch | Có (blind) | Sự cố không được phát hiện sớm | Không ai — vấn đề vô hình cho đến khi quá muộn |
+| Dịch vụ bỏ khỏi sơ đồ | Hệ thống còn chạy? | Tác động trực tiếp | Việc cần xử lý |
+| --- | --- | --- | --- |
+| Internet Gateway | Các yêu cầu cần origin công khai có thể lỗi | Mất đường tới ALB công khai và đường ra qua public NAT | Khôi phục route hoặc thiết kế lại kết nối origin |
+| NAT Gateway | Có, với yêu cầu vào qua ALB | EC2 mất đường ra internet qua NAT | Kiểm tra kết nối API và VPC endpoint |
+| CloudFront | Có, nếu cấu hình điểm vào thay thế | Mất cache tại edge và Web ACL ở distribution | Kiểm tra DNS, TLS, tệp tĩnh và nơi gắn WAF |
+| AWS WAF | Có | Yêu cầu không còn qua Web ACL tại CloudFront | Kiểm tra các lớp bảo vệ ứng dụng |
+| ALB | Cần cấu hình origin thay thế | Mất cân bằng tải và định tuyến theo health check | Thiết kế lại điểm vào và cách theo dõi target |
+| Auto Scaling | Có, với dung lượng sẵn có | Mất cơ chế tăng giảm dung lượng và thay instance của ASG | Thay instance lỗi và điều chỉnh dung lượng |
+| RDS thay bằng database trên EC2 | Có, sau khi chuyển dữ liệu | Nhóm tự quản backup, failover và cập nhật engine | Phân công người vận hành và kiểm thử khôi phục |
+| CloudWatch | Có | Mất cảnh báo và dữ liệu chẩn đoán | Bổ sung cách theo dõi và giữ log |
 
-### Closing thought
+### Lời kết
 
 Kiến trúc không phải là việc dùng càng nhiều service càng tốt. Cũng không phải là cắt bỏ mọi thứ để tiết kiệm tiền.
 

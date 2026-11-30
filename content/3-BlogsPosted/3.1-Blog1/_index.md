@@ -12,13 +12,10 @@ pre: " <b> 3.1. </b> "
 
 When I first started learning AWS, I tended to memorize each service like this:
 
-**EC2 = Compute**</br>
-
-**RDS = Database**</br>
-
-**ALB = Load Balancing**</br>
-
-**CloudWatch = Monitoring**</br>
+- EC2 for compute
+- RDS for the database
+- ALB for load balancing
+- CloudWatch for monitoring
 
 But the more I studied AWS, the more I realized that simply memorizing service definitions was not enough.
 
@@ -32,7 +29,7 @@ So I tried a different learning approach:
 
 ## Architecture / Context
 
-**Route 53 → CloudFront → AWS WAF → VPC → ALB → Auto Scaling EC2 → RDS Multi-AZ**
+Route 53 resolves the domain to CloudFront, where the AWS WAF web ACL checks viewer requests. CloudFront uses the internet-facing ALB as its origin. The ALB forwards requests to EC2 instances in the Auto Scaling group. The application on EC2 connects to RDS Multi-AZ.
 
 In addition, **IAM, CloudWatch, Internet Gateway, and NAT Gateway** are used to handle access control, observability, and network connectivity.
 
@@ -52,7 +49,7 @@ Before discussing CloudFront or the Application Load Balancer, I need to underst
 
 An Internet Gateway is a horizontally scaled, redundant, and highly available VPC component that provides a path between a VPC and the Internet.
 
-A subnet is considered public when its route table contains a route to an Internet Gateway. However, an Internet Gateway alone does not make a subnet public: the resource also needs an appropriate public IPv4 or IPv6 address and routing configuration to communicate with the Internet.
+A subnet is public when its route table has a route to an internet gateway. For direct internet access over IPv4, a resource also needs a public IPv4 address. The route and security rules must allow the traffic. [AWS internet gateway guide](https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html)
 
 In this architecture, the internet-facing ALB is deployed in public subnets. CloudFront can use that ALB as its origin.
 
@@ -61,9 +58,7 @@ A simplified application request path is:
 ```text
 User
   ↓
-CloudFront
-  ↓
-AWS WAF Web ACL
+CloudFront (with AWS WAF Web ACL)
   ↓
 Internet-facing ALB
   ↓
@@ -96,7 +91,7 @@ The result is that both the public application entry path and private-subnet out
 
 The Internet Gateway is a fundamental networking component when the architecture requires Internet connectivity for public VPC resources.
 
-> **"An Internet Gateway is simple, but without the correct routes and addressing, a public subnet is not actually public."**
+> A public subnet needs a route to the internet gateway. Its resources also need the right addressing and security rules to communicate over the internet.
 
 ---
 
@@ -113,7 +108,7 @@ However, private EC2 instances may still need to initiate outbound connections f
 - Pulling container images from public registries
 - Accessing public service endpoints when a suitable VPC endpoint is not available
 
-A public NAT Gateway is deployed in a **Public Subnet** and uses an Elastic IP address.
+The diagram uses a zonal public NAT Gateway in a public subnet with an Elastic IP address. [AWS NAT Gateway use cases](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-scenarios.html)
 
 The private subnet route table sends Internet-bound traffic to the NAT Gateway, and the NAT Gateway sends that traffic toward the Internet Gateway.
 
@@ -129,7 +124,7 @@ Internet Gateway
 Internet
 ```
 
-### Why must the NAT Gateway be in a Public Subnet?
+### Why is the zonal public NAT Gateway in a public subnet?
 
 A public NAT Gateway needs a route to the Internet Gateway.
 
@@ -220,15 +215,15 @@ When AWS WAF is associated with CloudFront, requests can be inspected at the edg
 
 **Origin abstraction.**
 
-Users normally interact with the CloudFront distribution rather than directly with the origin hostname.
+Users normally connect to CloudFront. To restrict direct access to a public ALB, AWS documents a CloudFront managed prefix list together with a custom origin header that the ALB listener checks. The prefix list is shared across CloudFront distributions. [AWS guide to restricting access to ALB origins](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/restrict-access-to-load-balancer.html)
 
 ### What happens if I remove CloudFront?
 
-The application can still run, but the architecture loses several edge-level capabilities.
+The application can still run if the ALB or another entry point is set up to accept viewer traffic, with matching DNS and TLS settings.
 
 **WAF placement changes.**
 
-AWS WAF can also be associated with an Application Load Balancer, but the inspection point moves from the CloudFront edge to the ALB.
+A regional web ACL can be associated with the ALB to inspect requests there. [AWS guide to web ACL scopes and associations](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-associating-aws-resource.html)
 
 **Less edge caching.**
 
@@ -321,7 +316,7 @@ It provides several important capabilities.
 
 **Health-check-based routing.**
 
-The ALB continuously performs health checks against registered targets. If a target becomes unhealthy, the ALB stops routing new requests to that target.
+The ALB continuously performs health checks against registered targets. When the target group has healthy targets, ALB normally routes to those targets. If all registered targets in the enabled Availability Zones are unhealthy, ALB can fail open and route to them. [AWS ALB health checks](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html)
 
 **TLS termination.**
 
@@ -371,7 +366,7 @@ In this architecture, the EC2 instances are managed by an **Auto Scaling Group (
 
 The ASG can perform several functions:
 
-- **Health management:** replace instances that become unhealthy
+- **Health management.** Replace instances that fail the configured checks. To let ALB target health trigger replacement, enable Elastic Load Balancing health checks for the group. [AWS Auto Scaling health checks](https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html)
 - **Scale out:** launch additional instances when scaling policies require more capacity
 - **Scale in:** terminate instances when capacity is no longer required
 - **Multi-AZ distribution:** maintain instances across multiple Availability Zones according to the ASG configuration
@@ -420,7 +415,7 @@ Amazon RDS is placed in the private database tier and is not directly exposed to
 
 For a Multi-AZ DB instance deployment, RDS maintains a primary DB instance and a standby DB instance in another Availability Zone for failover support. The standby does not serve read traffic in this deployment model.
 
-AWS manages the underlying high-availability and failover process.
+AWS manages failover for this deployment. How long it takes depends on the workload and recovery. The application still needs to reconnect. [AWS RDS Multi-AZ failover](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html)
 
 ### What happens if I install the database directly on EC2?
 
@@ -463,7 +458,7 @@ You become responsible for tasks that a managed database service would otherwise
 
 If an EC2 instance hosting both the application and the database fails, both application availability and database availability can be affected at the same time.
 
-With a managed RDS deployment, the database layer can use a separate high-availability design from the application compute tier.
+With RDS, the database can use a high-availability design separate from the application tier. Multi-AZ failover handles an instance or AZ outage. Recovery from accidental deletion depends on available backups or snapshots. [AWS guide to RDS automated backups](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html)
 
 ### Verdict
 
@@ -509,7 +504,7 @@ Without alarms and dashboards, incidents may only become visible after customers
 
 **Troubleshooting becomes harder.**
 
-Without logs and metrics, it becomes much more difficult to determine when a problem started and which change may have contributed to it.
+Logs and metrics help identify when a problem started. To audit AWS API calls and configuration changes, check AWS CloudTrail. [AWS CloudTrail user guide](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html)
 
 ### Cost consideration
 
@@ -563,7 +558,7 @@ The right comparison is not only the AWS bill. It also includes engineering effo
 | NAT Gateway | Yes, for inbound application traffic | Private EC2 loses normal outbound Internet access | Application / Ops team must diagnose outbound failures |
 | CloudFront | Yes, with a different edge architecture | No CloudFront edge caching and edge layer | Users may experience different latency; WAF can be associated with ALB instead |
 | AWS WAF | Yes | Less Layer 7 request filtering | Application and security controls carry more of the burden |
-| ALB | Yes, but with a more fragile design | No centralized load balancing or health-based routing | Operations and the application tier absorb the complexity |
+| ALB | Yes, after configuring another origin | No centralized load balancing or health-based routing | Operations and the application tier absorb the complexity |
 | Auto Scaling | Yes | Capacity becomes largely static | Operations team handles scaling and replacement manually |
 | RDS → self-managed DB on EC2 | Yes, but with more operational responsibility | More work for backup, HA, patching, and recovery | Application / Ops team becomes responsible for database operations |
 | CloudWatch | Yes | Significantly weaker observability | Engineers discover incidents later and troubleshoot with less evidence |
