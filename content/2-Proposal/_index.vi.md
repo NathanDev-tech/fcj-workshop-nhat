@@ -15,7 +15,7 @@ RakiBookery là nền tảng thương mại điện tử chuyên cung cấp dị
 Đề xuất này trình bày giải pháp triển khai hệ thống RakiBookery trên nền tảng Amazon Web Services (AWS) tại Region Singapore (`ap-southeast-1`) theo kiến trúc Cloud-Native, đáp ứng các yêu cầu về tính sẵn sàng cao, bảo mật nhiều lớp và tự động hóa vận hành. Mục tiêu của giải pháp là xây dựng một hạ tầng có khả năng tái sử dụng, chuẩn hóa quy trình theo định hướng DevOps trong môi trường Production.
 
 - **Thời gian thực hiện dự án:** 4 Sprints / 4 tuần
-- **Quy mô nhân sự:** 5 thành viên (Product Owner: Văn An | Scrum Master: Trương Gia Hào | AWS Admin: Minh Nhật | DevOps & Cloud Engineers: Kiệt, Vũ Bảo)
+- **Quy mô nhân sự:** 4 thành viên
 
 ---
 
