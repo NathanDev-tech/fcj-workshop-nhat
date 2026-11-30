@@ -15,7 +15,7 @@ RakiBookery is an e-commerce platform specialized in online book management and 
 This proposal presents a solution for deploying the RakiBookery system on Amazon Web Services (AWS) in the Singapore Region (`ap-southeast-1`) following a Cloud-Native architecture, meeting requirements for high availability, multi-layered security, and operational automation. The goal of this solution is to build a reusable infrastructure that standardizes processes in alignment with DevOps principles in a Production environment.
 
 - **Project Duration:** 4 Sprints / 4 weeks
-- **Team Size:** 5 members (Product Owner: Văn An | Scrum Master: Trương Gia Hào | AWS Admin: Minh Nhật | DevOps & Cloud Engineers: Kiệt, Vũ Bảo)
+- **Team Size:** 4 members
 
 ---
 
