@@ -8,7 +8,7 @@ pre: " <b> 5.5.5. </b> "
 
 ## Mục tiêu
 
-Nhóm cấu hình AWS WAF cho website RakiBookery trên Amazon CloudFront. AWS WAF kiểm tra yêu cầu web tại CloudFront. CloudFront chuyển yêu cầu được phép đến Application Load Balancer (ALB) để phục vụ trang PHP hoặc đến Amazon S3 để lấy tệp tĩnh. Hai origin này đã được cấu hình ở [mục 5.4.4]({{< relref "/5-Workshop/5.4-Deployment/5.4.4-Cloudfont-and-R53/" >}}).
+Nhóm cấu hình AWS WAF cho website RakiBookery trên Amazon CloudFront. AWS WAF kiểm tra yêu cầu web tại CloudFront. Với yêu cầu được phép, CloudFront có thể trả tệp từ cache. Khi cần gọi origin, CloudFront gửi yêu cầu đến Application Load Balancer (ALB) cho trang PHP hoặc đến Amazon S3 cho tệp tĩnh. Xem cách thiết lập hai origin ở [mục 5.4.4]({{< relref "/5-Workshop/5.4-Deployment/5.4.4-Cloudfont-and-R53/" >}}).
 
 ## Chuẩn bị
 
@@ -17,17 +17,25 @@ Vào **CloudFront → Distributions** và tìm `rakibookery-prod-php-edge-cdn`. 
 ## Bước 1. Thiết lập Web ACL
 
 1. Mở **AWS WAF & Shield → Protection packs (web ACLs) → Create protection pack (web ACL)**.
-2. Ở **App category**, chọn **E-commerce & transaction platforms**. Tại **App focus**, chọn **Both API and web** theo cấu hình của nhóm.
+2. Ở **App category**, chọn **E-commerce & transaction platforms**. Tại **App focus**, chọn **Both API and web** theo cấu hình của nhóm. Lựa chọn này giúp AWS đề xuất rule. Web ACL này kiểm tra yêu cầu đi qua CloudFront distribution đã chọn.
 3. Trong **Select resources to protect**, chọn **Add resources** rồi chọn CloudFront distribution `EL1LL96GOXSJG`.
-4. Mở **Choose initial protections** và kiểm tra các rule trước khi tiếp tục. Trong **Name and describe**, nhập tên `RakiBookery-Prod-WAF`. [Tài liệu AWS về thiết lập Web ACL](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-creating.html)
 
 ![Màn hình thiết lập Web ACL và chọn CloudFront distribution của RakiBookery](../../../../images/5-Workshop/5.5-Serverless/5.5.5-AWS-WAF/01-create-web-acl.png)
 
-## Bước 2. Đặt action mặc định và kiểm tra rule
+## Bước 2. Thêm nhóm rule PHP
 
-Trong phần thiết lập, đặt **Default action** là **Allow**. AWS WAF dùng action này khi chưa có rule nào quyết định cho phép hoặc chặn yêu cầu. Kiểm tra lại các thiết lập rồi tạo protection pack.
+Trong **Choose initial protections**, chọn **You build it** để thêm nhóm rule dùng trong cấu hình của nhóm. Tại **Add rules**, chọn **AWS-managed rule group** rồi chọn `AWSManagedRulesPHPRuleSet` trong danh sách AWS Managed Rules. Console hiển thị tên `AWS-AWSManagedRulesPHPRuleSet` và mức **100 WCU**. Nhóm rule này kiểm tra các mẫu yêu cầu liên quan đến lỗ hổng PHP. Nếu Web ACL đã có, mở cột **Rules** của Web ACL đó để kiểm tra nhóm rule. [Tài liệu AWS về thêm rule khi tạo Web ACL](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-creating.html) · [Tài liệu AWS về nhóm rule PHP](https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-use-case.html#aws-managed-rule-groups-use-case-php-app)
 
-Mở `RakiBookery-Prod-WAF` trong danh sách để kiểm tra **Scope**, **Capacity** và **Default action**. Cấu hình của nhóm hiển thị lần lượt **CloudFront**, **100 WCU** và **Allow**. Cột **Rules** hiển thị một mục. Mở mục đó để xem tên rule và action trước khi dùng lại cấu hình. Khi thêm rule mới, thử với **Count** trước rồi xem các yêu cầu khớp rule trước khi dùng **Block**. [Tài liệu AWS về kiểm thử rule WAF](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-testing.html)
+![Nhóm rule PHP do AWS quản lý trong RakiBookery-Prod-WAF](../../../../images/5-Workshop/5.5-Serverless/5.5.5-AWS-WAF/02a-php-managed-rule-group.png)
+
+Trong cấu hình nhóm rule, chọn **All requests** tại **Inspection** và để trống ô **Override rule group**. Đối chiếu action của từng rule với cấu hình trên Console.
+
+- **Count** cho `PHPUploadProgressSerializedObject_BODY` và `PHPFPMSmuggling_BODY`. AWS WAF đếm lượt khớp rồi tiếp tục kiểm tra yêu cầu.
+- **Block** cho `PHP2Shell_BODY`, `PHP2Shell_BODY_Extended` và bốn rule `PHPHighRiskMethodsVariables` kiểm tra header, query string, body và URI path. AWS WAF chặn yêu cầu khi một trong các rule này khớp. [Tài liệu AWS về action của rule](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-rule-actions.html)
+
+![Phạm vi kiểm tra và action của từng rule PHP trong AWS WAF](../../../../images/5-Workshop/5.5-Serverless/5.5.5-AWS-WAF/02b-php-rule-actions.png)
+
+Trong **Name and describe**, nhập `RakiBookery-Prod-WAF`. Đặt **Default action** là **Allow**. AWS WAF dùng action mặc định nếu đã duyệt hết danh sách rule mà chưa gặp action dừng kiểm tra. Xem lại cấu hình rồi tạo Web ACL. Sau đó mở phần chi tiết và kiểm tra scope **CloudFront**, mức **100 WCU** và action mặc định **Allow**. [Tài liệu AWS về action mặc định của Web ACL](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-default-action.html)
 
 ![Chi tiết Web ACL có phạm vi CloudFront, dung lượng 100 WCU và action mặc định Allow](../../../../images/5-Workshop/5.5-Serverless/5.5.5-AWS-WAF/02-web-acl-details.png)
 
@@ -35,7 +43,7 @@ Mở `RakiBookery-Prod-WAF` trong danh sách để kiểm tra **Scope**, **Capac
 
 Tại dòng `RakiBookery-Prod-WAF`, chọn **Manage** trong cột **Resources**. Khung **Manage resources** cần hiển thị distribution `EL1LL96GOXSJG`. Nếu dùng Web ACL đã có và distribution chưa được gắn Web ACL nào, chọn **Add global resources**, chọn distribution rồi bấm **Add**. [Tài liệu AWS về liên kết Web ACL với tài nguyên](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-associating.html)
 
-Nhóm giữ giới hạn kiểm tra nội dung thân yêu cầu của CloudFront ở mức mặc định **16 KB**. Thiết lập này xác định lượng dữ liệu trong thân yêu cầu mà các rule có thể kiểm tra.
+Nhóm giữ giới hạn kiểm tra nội dung thân yêu cầu của CloudFront ở mức mặc định **16 KB**. Với rule kiểm tra thân yêu cầu, CloudFront gửi tối đa **16 KB** đầu tiên của phần thân cho AWS WAF. [Tài liệu AWS về giới hạn kiểm tra thân yêu cầu](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-setting-body-inspection-limit.html)
 
 ![Distribution RakiBookery trong danh sách tài nguyên được bảo vệ với giới hạn mặc định 16 KB](../../../../images/5-Workshop/5.5-Serverless/5.5.5-AWS-WAF/03-linked-cloudfront-resource.png)
 
