@@ -17,14 +17,12 @@ Trong các hệ thống giao dịch hiện đại, một bài toán kiến trúc
 Câu trả lời theo cách tiếp cận truyền thống luôn là:
 
 1. Giữ dữ liệu giao dịch đang hoạt động trong **Aurora PostgreSQL**.
-
 2. Chuyển dữ liệu lịch sử ít được truy cập sang **Amazon S3 Data Lake** (ở định dạng Parquet hoặc Apache Iceberg).
-
 3. Xây dựng và duy trì một **quy trình ETL** (Glue, Flink, Spark hoặc dbt) để đồng bộ dữ liệu lịch sử đã tổng hợp trở lại PostgreSQL mỗi khi ứng dụng cần kết hợp các đơn hàng đang hoạt động với chỉ số tích lũy trong toàn bộ vòng đời khách hàng.
 
 Mọi kỹ sư dữ liệu đều hiểu những chi phí vận hành đi kèm mô hình này: các tác vụ pipeline dễ hỏng, dữ liệu sai lệch theo thời gian, độ trễ đồng bộ, chi phí lưu trữ trùng lặp và những vấn đề phát sinh khi phải đồng bộ schema.
 
-Vào ngày 30 tháng 9 năm 2026, AWS giới thiệu một tính năng mang tính thay đổi cuộc chơi: **Amazon Aurora PostgreSQL hiện hỗ trợ truy vấn trực tiếp dữ liệu Apache Iceberg và Parquet trong S3 thông qua một bộ máy cột DuckDB được nhúng trực tiếp bên trong tiến trình PostgreSQL.**
+Ngày 30/09/2026, AWS bổ sung khả năng truy vấn trực tiếp dữ liệu Apache Iceberg và Parquet trên Amazon S3. Aurora PostgreSQL dùng DuckDB nhúng để đọc dữ liệu này qua foreign table. [Thông báo của AWS](https://aws.amazon.com/blogs/aws/amazon-aurora-postgresql-now-supports-direct-querying-of-apache-iceberg-and-parquet-data-in-your-data-lake/)
 
 Ứng dụng của bạn vẫn sử dụng cùng connection string, cùng Postgres driver và các câu truy vấn SQL quen thuộc. Không cần query engine liên kết bên ngoài, cũng không cần API tùy chỉnh.
 
@@ -34,7 +32,7 @@ Câu hỏi tôi đặt ra là:
 
 > **Điều gì diễn ra bên dưới khi chúng ta thay thế các pipeline ETL bằng DuckDB nhúng trong Aurora, và điều gì có thể gặp sự cố khi khối lượng công việc mở rộng?**
 
-Hãy cùng phân tích kiến trúc theo từng lớp thông qua các thử nghiệm thực tế.
+Sáu tình huống dưới đây dùng ví dụ bán lẻ để phân tích những điểm đánh đổi của kiến trúc.
 
 ---
 
@@ -47,45 +45,27 @@ Hãy so sánh hai mô hình kiến trúc:
 ### Mô hình A: ETL truyền thống và sao chép dữ liệu
 
 ```text
-
 Application
-
-    ↓
-
+    ↓
 Aurora PostgreSQL (Stores both hot orders & replicated historical tables)
-
-    ↑
-
+    ↑
 [ETL Pipeline (AWS Glue / EMR / Lambda / EventBridge)]
-
-    ↑
-
+    ↑
 Amazon S3 Data Lake (Parquet / Iceberg)
-
 ```
 
 ### Mô hình B: Lakehouse Zero-ETL trong tiến trình thông qua DuckDB nhúng
 
 ```text
-
 Application
-
-    ↓ (Standard PostgreSQL SQL JOIN)
-
+    ↓ (Standard PostgreSQL SQL JOIN)
 Aurora PostgreSQL Cluster
-
-  ├── Native Table (e.g., `orders` in OLTP shared_buffers)
-
-  └── Foreign Table (`aurora_analytics_server`)
-
-        ↓
-
-    Embedded DuckDB Engine (Vectorized execution & Column pruning)
-
-        ↓
-
-    Amazon S3 / S3 Tables / AWS Glue Data Catalog (Parquet & Iceberg)
-
+  ├── Native Table (e.g., `orders` in OLTP shared_buffers)
+  └── Foreign Table (`aurora_analytics_server`)
+        ↓
+    Embedded DuckDB Engine (Vectorized execution & Column pruning)
+        ↓
+    Amazon S3 / S3 Tables / AWS Glue Data Catalog (Parquet & Iceberg)
 ```
 
 Trong kiến trúc này, dữ liệu lịch sử được hiển thị dưới dạng **PostgreSQL Foreign Table**, được hỗ trợ bởi extension `aurora_analytics`. Khi một truy vấn tham chiếu đồng thời đến bảng native và foreign table, bộ lập kế hoạch truy vấn của Aurora PostgreSQL sẽ chuyển phần xử lý phân tích nặng sang DuckDB.
@@ -98,68 +78,45 @@ Hãy lần lượt xem xét các thử nghiệm và tìm hiểu điều gì xả
 
 ### Lời hứa về lợi ích
 
-Trong một hệ thống bán lẻ, bạn cần hiển thị các đơn hàng đang được xử lý cùng với tổng khối lượng mua hàng tích lũy trong toàn bộ vòng đời của một khách hàng. 
+Trong một hệ thống bán lẻ, bạn cần hiển thị các đơn hàng đang được xử lý cùng với tổng khối lượng mua hàng tích lũy trong toàn bộ vòng đời của một khách hàng.
 
-Với DuckDB nhúng, bạn khai báo một foreign table trỏ đến URI của S3 hoặc Glue Data Catalog:
+Để thử ví dụ SQL, cần phiên bản Aurora PostgreSQL được hỗ trợ, bật và cài extension `aurora_analytics`, rồi cấp quyền IAM cho DB cluster đọc nguồn dữ liệu. Ví dụ giả định schema `analytics` đã có và các tệp Parquet khớp với định nghĩa cột. [Điều kiện triển khai theo AWS](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-analytics-prerequisites.html)
+
+Tạo foreign table trỏ đến tiền tố S3 chứa lịch sử mua hàng.
 
 ```sql
-
 CREATE FOREIGN TABLE analytics.ft_purchase_history (
-
-    customer_id BIGINT,
-
-    last_purchase_at TIMESTAMP,
-
-    lifetime_order_count BIGINT
-
+    customer_id BIGINT,
+    last_purchase_at TIMESTAMP,
+    lifetime_order_count BIGINT
 )
-
 SERVER aurora_analytics_server
-
 OPTIONS (
-
-    location 's3://analytics-lakehouse/purchase-history/',
-
-    format 'parquet',
-
-    region 'ap-southeast-1'
-
+    location 's3://analytics-lakehouse/purchase-history/',
+    format 'parquet',
+    region 'ap-southeast-1'
 );
-
 ```
 
-Sau đó truy vấn cả hai trong cùng một transaction:
+Câu truy vấn sau kết hợp foreign table với bảng `orders` trong Aurora.
 
 ```sql
-
 SELECT
-
-    o.order_id,
-
-    o.customer_id,
-
-    o.order_status,
-
-    h.last_purchase_at,
-
-    h.lifetime_order_count
-
+    o.order_id,
+    o.customer_id,
+    o.order_status,
+    h.last_purchase_at,
+    h.lifetime_order_count
 FROM orders AS o
-
 LEFT JOIN analytics.ft_purchase_history AS h
-
-    ON h.customer_id = o.customer_id
-
+    ON h.customer_id = o.customer_id
 WHERE o.order_status = 'PROCESSING';
-
 ```
 
 ### Những lợi ích đạt được
 
 1. **Không di chuyển dữ liệu:** Không cần script ETL của Glue, không cần điều phối lịch chạy và không phải trả phí hai lần cho hàng gigabyte hoặc terabyte dữ liệu lưu trữ trùng lặp bên trong Aurora.
-
-2. **Tính cập nhật:** Ngay khi tiến trình ghi dữ liệu ở thượng nguồn commit một file Parquet mới hoặc một snapshot Iceberg lên S3, các truy vấn foreign table có thể nhìn thấy dữ liệu đó ngay lập tức.
-
+2. **Tính cập nhật.** Truy vấn tiếp theo có thể thấy tệp Parquet mới trong tiền tố S3. Nếu tệp Parquet hiện có bị ghi đè, kết nối đang mở có thể vẫn đọc dữ liệu cũ trong thời gian ngắn. Với Iceberg, truy vấn đọc snapshot được chọn. [Tài liệu AWS về cache và độ mới của dữ liệu](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-analytics-resource-management.html)
 3. **Đơn giản hóa vận hành:** Nhà phát triển tương tác với một Postgres endpoint duy nhất, sử dụng cú pháp SQL tiêu chuẩn và các ORM quen thuộc.
 
 ### Điểm đánh đổi
@@ -178,23 +135,19 @@ Dữ liệu không hề biến mất; **gánh nặng tính toán chỉ đơn gi�
 
 DuckDB không quét S3 một cách mù quáng. Cách triển khai của Aurora kết hợp ba trụ cột hiệu năng:
 
-1. **Lược bỏ cột không cần thiết (Column Pruning):** Nếu file Parquet có 80 cột nhưng câu SQL chỉ chọn 2 cột, chỉ các dải byte chứa dữ liệu của hai cột đó được tải từ S3.
-
+1. **Lược bỏ cột không cần thiết (Column Pruning):** Nếu file Parquet có 80 cột nhưng câu SQL chỉ chọn 2 cột, DuckDB có thể bỏ qua dữ liệu ở các cột còn lại.
 2. **Đẩy điều kiện lọc xuống nguồn (Predicate Pushdown) và bỏ qua Row Group:** DuckDB đọc metadata của file Parquet và các file manifest của Iceberg. Nếu truy vấn lọc theo `date >= '2026-01-01'`, những row group có metadata cho thấy giá trị lớn nhất thấp hơn ngưỡng đó sẽ được bỏ qua hoàn toàn mà không cần tải dữ liệu xuống.
-
-3. **Bộ nhớ đệm đọc trên đĩa (On-Disk Read Cache):** Các khối dữ liệu từ S3 từ xa được cache trên bộ lưu trữ SSD cục bộ của Aurora instance. Những truy vấn tiếp theo đọc cùng row group sẽ truy cập SSD NVMe cục bộ thay vì gọi S3 API.
+3. **Bộ nhớ đệm đọc trên đĩa (On-Disk Read Cache).** Aurora lưu các khối dữ liệu đã đọc từ S3 vào NVMe cục bộ hoặc Amazon EBS, tùy loại instance. Các truy vấn sau có thể dùng lại những khối này.
 
 ### Điều gì xảy ra nếu cách tổ chức Data Lake không tốt?
 
 Nếu các hệ thống tạo dữ liệu ở thượng nguồn sinh ra hàng triệu file có kích thước 100 KB (vấn đề nổi tiếng **"Small Files Problem"**), hoặc dữ liệu không được partition theo những cột thường xuyên được dùng để lọc:
 
-- DuckDB gửi hàng chục nghìn HTTP request `s3:GetObject`.
+- DuckDB có thể cần nhiều yêu cầu S3 `GetObject` để đọc các tệp nhỏ.
+- Số yêu cầu tăng làm tăng độ trễ dù tổng lượng dữ liệu đọc không lớn.
+- Việc bỏ qua row group ít hiệu quả hơn khi metadata không đủ để loại trừ nhiều nhóm.
 
-- Độ trễ tăng vọt từ mức mili giây lên hàng chục giây do chi phí xử lý request.
-
-- Predicate pushdown không thể loại bỏ row group một cách hiệu quả.
-
-Hơn nữa, **bộ nhớ đệm đọc trên đĩa chỉ tồn tại tạm thời**. Nếu Aurora instance khởi động lại, scale up/down hoặc failover sang một replica, cache trên SSD cục bộ sẽ bị xóa sạch. Những truy vấn đầu tiên sau một sự kiện bảo trì sẽ phải đọc dữ liệu từ S3 ở trạng thái cold cache.
+Theo AWS, cache bị xóa khi DB instance khởi động lại hoặc xảy ra failover. Các truy vấn sau đó có thể phải đọc lại những khối dữ liệu này từ S3. [Tài liệu AWS về bộ nhớ đệm đọc trên đĩa](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-analytics-resource-management.html)
 
 ### Kết luận
 
@@ -206,28 +159,20 @@ Hơn nữa, **bộ nhớ đệm đọc trên đĩa chỉ tồn tại tạm thờ
 
 ### Thực tế về bộ nhớ trong Aurora
 
-PostgreSQL phân bổ phần lớn RAM của instance cho `shared_buffers` (thông thường chiếm **65% đến 75%** tổng RAM) để cache các trang dữ liệu native của cơ sở dữ liệu, phục vụ tốc độ giao dịch OLTP.
+Theo mặc định, Aurora PostgreSQL dành khoảng hai phần ba bộ nhớ của instance cho `shared_buffers` để lưu các trang dữ liệu PostgreSQL phục vụ OLTP.
 
-Các truy vấn foreign table **không sử dụng `shared_buffers`**. 
+Các truy vấn foreign table **không sử dụng `shared_buffers`**.
 
 Thay vào đó, Aurora quản lý bộ nhớ dành cho các tác vụ phân tích của DuckDB bằng một tham số riêng: `aurora_analytics.query_mem`.
 
 ```text
-
 ┌──────────────────────────────────────────────────────────────┐
-
-│                  Aurora Instance Total RAM                   │
-
+│                  Aurora Instance Total RAM                   │
 ├──────────────────────────────────────┬───────────────────────┤
-
-│    shared_buffers (~65% - 75%)       │  Remaining RAM        │
-
-│   (OLTP tables, indexes, bufferpool) │  ├── OS / Backend     │
-
-│                                      │  └── query_mem        │
-
+│    shared_buffers (~2/3)       │  Remaining RAM        │
+│   (OLTP tables, indexes, bufferpool) │  ├── OS / Backend     │
+│                                      │  └── query_mem        │
 └──────────────────────────────────────┴───────────────────────┘
-
 ```
 
 Vì `shared_buffers` chiếm phần lớn RAM, ngân sách bộ nhớ còn lại dành cho các phép hash-join lớn và các phép tổng hợp group-by bị giới hạn đáng kể.
@@ -235,9 +180,7 @@ Vì `shared_buffers` chiếm phần lớn RAM, ngân sách bộ nhớ còn lại
 ### Điều gì xảy ra khi vượt quá `query_mem`?
 
 1. **Tràn dữ liệu ra đĩa (Disk Spilling):** DuckDB ghi các hash table trung gian, sort buffer và các cột đã giải nén xuống **bộ lưu trữ cục bộ** của instance.
-
-2. **Tranh chấp I/O (I/O Contention):** Dữ liệu tạm được ghi ra đĩa sử dụng chung chính SSD NVMe vật lý với **on-disk read cache** và các file tạm của PostgreSQL.
-
+2. **Tranh chấp I/O (I/O Contention).** Tệp tạm do spill và read cache dùng chung bộ lưu trữ cục bộ của instance. Nếu nhiều truy vấn ghi tệp tạm, các tác vụ khác trên cùng instance có thể chậm đi.
 3. **Thrashing và hủy truy vấn (Query Aborts):** Nếu bộ lưu trữ cục bộ bị đầy hoặc áp lực bộ nhớ trên toàn hệ thống chạm ngưỡng Out-Of-Memory (OOM), Aurora sẽ hủy truy vấn bằng một thông báo lỗi hoặc khiến thông lượng suy giảm nghiêm trọng.
 
 ### Kết luận
@@ -255,9 +198,7 @@ Vì `shared_buffers` chiếm phần lớn RAM, ngân sách bộ nhớ còn lại
 Đây là phương án được AWS chính thức khuyến nghị. Trên một dedicated reader:
 
 - Bạn có thể giảm giá trị `shared_buffers` và tăng `aurora_analytics.query_mem`.
-
-- Bạn có thể gán promotion tier 15 (ngăn instance này trở thành primary trong quá trình failover).
-
+- Đặt promotion tier 15 để reader phân tích có mức ưu tiên failover thấp nhất. Aurora vẫn có thể nâng nó thành writer nếu không còn reader nào khác. [Tài liệu AWS về reader dành riêng cho phân tích](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-analytics-dedicated-reader.html)
 - Các thao tác ghi OLTP trên node primary được tách khỏi những đợt tăng đột biến CPU do DuckDB gây ra.
 
 ### Cạm bẫy tiềm ẩn: Dead Tuple Bloat và độ trễ VACUUM
@@ -267,11 +208,8 @@ Ngay cả trên dedicated reader, các Aurora instance vẫn chia sẻ cùng h�
 Nếu một truy vấn phân tích phức tạp trên reader chạy trong 45 phút:
 
 1. Truy vấn giữ một transaction snapshot ở trạng thái mở.
-
 2. Nó gửi phản hồi (`hot_standby_feedback`) đến primary writer instance.
-
 3. Tiến trình autovacuum của PostgreSQL trên writer **không thể xóa các dead tuple** đã bị xóa sau thời điểm snapshot của truy vấn trên reader.
-
 4. Kết quả: Table bloat tăng trên cơ sở dữ liệu giao dịch primary, các lượt quét index suy giảm hiệu năng và mức sử dụng đĩa tăng lên.
 
 ### Biện pháp giảm thiểu
@@ -293,29 +231,18 @@ Trước khi thiết kế lại kiến trúc xoay quanh DuckDB foreign table, b�
 Foreign table trong Aurora Analytics bị giới hạn nghiêm ngặt ở chế độ chỉ đọc:
 
 - `INSERT INTO ft_purchase_history ...` ❌ Thất bại.
-
 - `UPDATE`, `DELETE`, `TRUNCATE` và `COPY FROM` ❌ Thất bại.
 
 Nếu ứng dụng cần ghi ngược hoặc thay đổi dữ liệu lakehouse, bạn vẫn cần các công cụ Iceberg catalog, Spark hoặc Athena.
 
 ### 2. Thiếu ánh xạ kiểu dữ liệu (Data Type Mappings)
 
-Không phải kiểu dữ liệu PostgreSQL nào cũng có thể ánh xạ sang các kiểu dữ liệu nguyên thủy của Parquet/Iceberg:
-
-- `JSONB` / `JSON` ❌ Không được hỗ trợ.
-
-- `ARRAY`, `SERIAL` ❌ Không được hỗ trợ.
-
-- `UUID` (biểu diễn nhị phân tùy chỉnh), `XML`, `INET`/`CIDR`, `RANGE`, `GEOMETRIC` ❌ Không được hỗ trợ.
-
-Nếu schema vận hành phụ thuộc nhiều vào các cột JSONB, bạn không thể dễ dàng đưa chúng vào foreign table nếu không thực hiện flatten dữ liệu ở thượng nguồn trước.
+Aurora hỗ trợ `JSON` và `UUID` làm kiểu cột của foreign table. Định nghĩa cột của foreign table chưa hỗ trợ `JSONB`, mảng PostgreSQL, `SERIAL`, `XML`, kiểu mạng, kiểu khoảng hoặc kiểu hình học. Với dữ liệu lồng nhau như list, struct và map, có thể khai báo cột là `JSON` thay cho suy luận schema tự động. Giới hạn này áp dụng cho định nghĩa cột. Các biểu thức SQL truy vấn foreign table vẫn có thể dùng `JSONB`. [Bảng ánh xạ kiểu dữ liệu của AWS](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-analytics-type-mapping.html)
 
 ### 3. Giới hạn về Region và định danh
 
-- **Chỉ hỗ trợ một Region:** Một truy vấn đơn lẻ không thể liên kết các S3 bucket nằm ở nhiều AWS Region khác nhau.
-
+- **Một Region nguồn cho mỗi truy vấn.** Tất cả dữ liệu S3 được đọc trong cùng một truy vấn phải nằm trong một AWS Region. Aurora cluster có thể nằm ở Region khác. [Giới hạn foreign table của AWS](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-analytics-limitations.html)
 - **Giới hạn định danh:** Tên cột lấy từ metadata Parquet không được vượt quá 63 ký tự; các tên bị trùng khi không phân biệt chữ hoa/chữ thường (ví dụ: `UserId` và `userid`) sẽ gây lỗi khởi tạo schema.
-
 - **Không có system column:** Các thuộc tính hệ thống như `ctid` và `xmin` không khả dụng trên foreign table.
 
 ### Kết luận
@@ -326,33 +253,24 @@ Nếu schema vận hành phụ thuộc nhiều vào các cột JSONB, bạn khô
 
 ## 🔍 Thử nghiệm 6: 💸 Hóa đơn AWS sẽ thay đổi như thế nào?
 
-Tài liệu AWS nêu rõ bản thân tính năng `aurora_analytics` **không phát sinh thêm phí giấy phép phần mềm**. 
+Tài liệu AWS nêu rõ bản thân tính năng `aurora_analytics` **không phát sinh thêm phí giấy phép phần mềm**.
 
 Tuy nhiên, "không mất phí cho tính năng" không có nghĩa là "không mất chi phí hạ tầng".
 
 ```text
-
 Traditional ETL Model Costs:
-
-  - AWS Glue Jobs / EMR Cluster time
-
-  - Duplicate Aurora Storage ($0.10/GB-month)
-
-  - Inter-service transfer
-
+  - AWS Glue Jobs / EMR Cluster time
+  - Lưu trữ dữ liệu sao chép trong Aurora
+  - Inter-service transfer
 Direct DuckDB Query Model Costs:
-
-  - Aurora ACU (Serverless v2) or Provisioned DB Instance Compute
-
-  - Amazon S3 API Costs: `s3:GetObject` ($0.0004 per 1,000 requests) & `s3:ListBucket`
-
-  - Aurora Local Storage consumption for disk spilling & cache
-
+  - Aurora ACU (Serverless v2) or Provisioned DB Instance Compute
+  - Yêu cầu API đến Amazon S3, chẳng hạn GET và LIST
+  - Dung lượng lưu trữ cục bộ dùng cho spill và cache
 ```
 
 ### Cạm bẫy chi phí với Aurora Serverless v2
 
-Nếu hàng chục người dùng đồng thời chạy các truy vấn lake theo nhu cầu, Aurora Serverless v2 sẽ nhanh chóng tăng ACU (Aurora Capacity Units) để đáp ứng nhu cầu CPU/bộ nhớ. Vì đơn giá ACU theo giờ cao hơn đáng kể so với tài nguyên tính toán theo lô (như EMR sử dụng Spot Instance hoặc Glue Flex), các truy vấn phân tích khó dự đoán có thể khiến hóa đơn Aurora tăng đột biến ngoài dự kiến.
+Khi nhiều người chạy truy vấn lớn cùng lúc, Aurora Serverless v2 có thể dùng thêm ACU (Aurora Capacity Units). Chi phí phụ thuộc vào dung lượng tính toán thực tế, Region, cấu hình Aurora và số yêu cầu S3. Hãy so sánh với chi phí chạy cùng khối lượng công việc theo lô. [Giá Aurora](https://aws.amazon.com/rds/aurora/pricing/) · [Giá Amazon S3](https://aws.amazon.com/s3/pricing/)
 
 ### Kết luận
 
@@ -368,9 +286,8 @@ Loại bỏ một pipeline ETL không làm mất đi công việc chuyển đổ
 
 Khi đưa Data Lake vào PostgreSQL:
 
-- **Tính linh hoạt của nhà phát triển tăng đáng kể** (một truy vấn, không có độ trễ đồng bộ).
-
-- **Rủi ro về độ tin cậy của cơ sở dữ liệu cũng tăng tương ứng** (tranh chấp tài nguyên, tràn dữ liệu ra đĩa, giữ snapshot).
+- Ứng dụng có thể kết hợp dữ liệu giao dịch và lịch sử trên S3 trong một câu SQL mà không phải chờ sao chép dữ liệu vào Aurora.
+- Truy vấn phân tích nặng có thể cạnh tranh tài nguyên với truy vấn ứng dụng, ghi dữ liệu tạm ra đĩa hoặc giữ snapshot mở.
 
 ### Khung đánh giá gồm ba câu hỏi
 
@@ -379,7 +296,6 @@ Khi quyết định có nên sử dụng truy vấn trực tiếp Data Lake bằ
 **1. "Hình dạng và tần suất truy vấn là gì?"**
 
 - Các truy vấn tra cứu từng điểm kết hợp 100 dòng đang hoạt động với dữ liệu lịch sử đã tổng hợp và lọc? 👉 **Sử dụng DuckDB Foreign Table.**
-
 - Các lượt quét tổng hợp nặng trên 500 triệu dòng, lặp lại nhiều lần mỗi phút? 👉 **Tiếp tục sử dụng một OLAP engine chuyên dụng (Athena, Redshift, Snowflake, ClickHouse).**
 
 **2. "Đội ngũ của chúng ta có thể chấp nhận schema nghiêm ngặt và ngữ nghĩa chỉ đọc không?"**
@@ -389,20 +305,15 @@ Khi quyết định có nên sử dụng truy vấn trực tiếp Data Lake bằ
 **3. "Để xảy ra lỗi ở đâu thì ít tốn kém hơn?"**
 
 - Pipeline ETL gặp lỗi sẽ khiến các báo cáo phân tích bị cũ.
-
 - Aurora database gặp lỗi có thể khiến ứng dụng ngừng hoạt động.
 
 ### Ma trận ra quyết định
 
 | Mô hình kiến trúc | Trường hợp hoạt động hiệu quả | Đánh đổi / Rủi ro chính |
-
-|---|---|---|
-
-| **Pipeline ETL truyền thống** | Truy vấn thông lượng cao, độ trễ dưới một giây và cần các bảng được materialize sẵn trong Aurora | Chi phí kỹ thuật và vận hành cao, độ trễ đồng bộ dữ liệu, lưu trữ trùng lặp |
-
-| **Aurora + DuckDB nhúng** | Kết hợp các dòng giao dịch đang hoạt động với dữ liệu lịch sử ít truy cập trên S3; báo cáo theo nhu cầu; cổng thông tin nội bộ | Áp lực bộ nhớ trên PostgreSQL, tràn dữ liệu ra đĩa, cache cục bộ bị mất hiệu lực khi khởi động lại |
-
-| **OLAP chuyên dụng (Athena / Redshift)** | Phân tích nặng cho nhiều tenant, dashboard BI phức tạp, quét dữ liệu ở quy mô petabyte | Nhiều database endpoint, thông tin xác thực truy cập riêng biệt, kiến trúc phức tạp hơn |
+| --- | --- | --- |
+| **Pipeline ETL truyền thống** | Truy vấn thông lượng cao, độ trễ dưới một giây, cần bảng đã tạo sẵn từ dữ liệu nguồn trong Aurora | Chi phí kỹ thuật và vận hành cao, độ trễ đồng bộ dữ liệu, lưu trữ trùng lặp |
+| **Aurora + DuckDB nhúng** | Kết hợp dữ liệu giao dịch với lịch sử trên S3 cho báo cáo theo nhu cầu hoặc cổng thông tin nội bộ | Tốn bộ nhớ, có thể ghi dữ liệu tạm ra đĩa, mất cache cục bộ khi khởi động lại |
+| **OLAP chuyên dụng (Athena / Redshift)** | Truy vấn phân tích lớn cho nhiều tenant, dashboard BI phức tạp, quét dữ liệu ở quy mô petabyte | Nhiều database endpoint, thông tin xác thực truy cập riêng biệt, kiến trúc phức tạp hơn |
 
 ### Lời kết
 
