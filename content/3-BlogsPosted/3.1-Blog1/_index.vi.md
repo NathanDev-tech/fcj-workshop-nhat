@@ -6,9 +6,9 @@ chapter: false
 pre: " <b> 3.1. </b> "
 ---
 
-# ☁️ Tôi thử “phá” một kiến trúc AWS bằng cách bỏ từng service ra
+# Tôi thử “phá” một kiến trúc AWS bằng cách bỏ từng service ra
 
-## 📝 Mở đầu
+## Mở đầu
 
 Khi mới học AWS, mình thường nhớ từng service theo kiểu:
 
@@ -27,7 +27,7 @@ Và mình thử một cách học khác:
 
 > **Nếu bỏ từng service ra khỏi architecture thì chuyện gì xảy ra?**
 
-## 🏗️ Architecture / Bối cảnh
+## Architecture / Bối cảnh
 
 **Route 53 → CloudFront → WAF → VPC → ALB → Auto Scaling EC2 → RDS Multi-AZ**
 
@@ -39,7 +39,7 @@ Mình gọi đây là **"production-ready architecture"** — đủ để phục
 
 Bây giờ, hãy bắt đầu tháo dỡ từng lớp.
 
-## 🔍 Thử nghiệm 1: 🌐 Nếu bỏ Internet Gateway?
+## Thử nghiệm 1: Nếu bỏ Internet Gateway?
 
 Trước khi nói về CloudFront hay ALB, cần hiểu Internet Gateway (IGW) — vì đây là thứ nhiều người hay bỏ qua nhất trong kiến trúc.
 
@@ -68,7 +68,7 @@ IGW không phải là "optional component". Nó là nền tảng bắt buộc. K
 > **"Internet Gateway không làm gì fancy — nó chỉ là cánh cửa. Nhưng không có cánh cửa, căn nhà là nhà tù."**
 
 
-## 🔍 Thử nghiệm 2: Nếu bỏ NAT Gateway?
+## Thử nghiệm 2: Nếu bỏ NAT Gateway?
 
 ### NAT Gateway làm gì và tại sao nằm trong Public Subnet?
 
@@ -108,7 +108,7 @@ NAT Gateway là "silent protector" — bạn không thấy nó làm gì cho đ�
 
 > **"Bỏ NAT Gateway để tiết kiệm $32/tháng — rồi bạn dùng $300/giờ engineering time để debug tại sao EC2 không gọi được payment API."**
 
-## 🔍 Thử nghiệm 3: 🌍 Nếu bỏ CloudFront?
+## Thử nghiệm 3: Nếu bỏ CloudFront?
 
 ### CloudFront làm gì trong kiến trúc này?
 
@@ -140,7 +140,7 @@ CloudFront không chỉ là "CDN để tăng tốc". Trong kiến trúc này, n�
 
 > **"Bỏ CloudFront = bỏ khiên che + bỏ cache + expose origin. Ba cái giá đó cộng lại đắt hơn nhiều so với $10–50/tháng CloudFront charge."**
 
-## 🔍 Thử nghiệm 3: 🛡️ Nếu bỏ WAF?
+## Thử nghiệm 3: Nếu bỏ WAF?
 
 ### WAF làm gì và tại sao attach vào CloudFront?
 
@@ -180,7 +180,7 @@ WAF là một trong những service rẻ nhất so với giá trị nó mang l�
 
 > **"Không có WAF không có nghĩa là không bị tấn công. Nó chỉ có nghĩa là bạn không biết mình đang bị tấn công."**
 
-## 🔍 Thử nghiệm 3: ⚖️ Nếu bỏ ALB?
+## Thử nghiệm 3: Nếu bỏ ALB?
 
 ### ALB làm gì trong kiến trúc này?
 
@@ -211,7 +211,7 @@ ALB tốn khoảng $18–25/tháng. Nhưng nó là tầng trung gian không th�
 > **"ALB không chỉ là load balancer — nó là người gác cổng của Private Subnet."**
 
 
-## 🔍 Thử nghiệm 4: 📈 Nếu bỏ Auto Scaling?
+## Thử nghiệm 4: Nếu bỏ Auto Scaling?
 
 ### Auto Scaling Group làm gì?
 
@@ -248,7 +248,7 @@ Không có Auto Scaling = bạn là Auto Scaling. Bạn phải luôn sẵn sàng
 
 > **"Auto Scaling không phải để tiết kiệm tiền. Nó để bạn ngủ ngon."**
 
-## 🔍 Thử nghiệm 4: 🗄️ Nếu bỏ RDS và cài database trực tiếp trên EC2?
+## Thử nghiệm 4: Nếu bỏ RDS và cài database trực tiếp trên EC2?
 
 ### RDS Multi-AZ trong sơ đồ
 
@@ -282,7 +282,7 @@ $80–100/tháng tiết kiệm được từ việc dùng EC2 DB sẽ không đ�
 
 > **"RDS không cho bạn một database. Nó cho bạn một đội DBA — mà không cần tuyển dụng ai."**
 
-## 🔍 Thử nghiệm 5: 📊 Nếu bỏ CloudWatch?
+## Thử nghiệm 5: Nếu bỏ CloudWatch?
 
 ### CloudWatch trong sơ đồ
 
@@ -312,7 +312,7 @@ CloudWatch là service duy nhất trong list này mà mình không thể nghĩ r
 
 > **"Bạn không thể cải thiện thứ bạn không đo được. Và bạn không thể sửa thứ bạn không thấy."**
 
-## 📌 Tổng kết nhanh - Architecture Thinking Framework
+## Tổng kết nhanh - Architecture Thinking Framework
 
 ### Pattern chung
 
@@ -353,3 +353,6 @@ Một kỹ sư senior nhìn vào sơ đồ và hỏi: **"Nếu thứ này biến
 
 Câu trả lời cho câu hỏi thứ hai mới là thứ quyết định kiến trúc của bạn.
 
+## Minh chứng
+
+[Xem bài đăng Blog 1 trên Facebook](https://www.facebook.com/photo/?fbid=1349842040563527)

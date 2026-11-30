@@ -6,9 +6,9 @@ chapter: false
 pre: " <b> 3.3. </b> "
 ---
 
-# 🐍 Boto3 và DynamoDB: Khi câu lệnh Scan "tưởng chừng đơn giản" trở thành cái bẫy kiến trúc
+# Boto3 và DynamoDB: Khi câu lệnh Scan "tưởng chừng đơn giản" trở thành cái bẫy kiến trúc
 
-## 📝 Mở đầu: Câu chuyện từ một tác vụ "chỉ mất 10 phút"
+## Mở đầu: Câu chuyện từ một tác vụ "chỉ mất 10 phút"
 
 Khi làm việc với các dịch vụ dữ liệu trên AWS bằng Python, **Boto3** và **Amazon DynamoDB** gần như là cặp bài trùng quen thuộc nhất đối với mọi kỹ sư đám mây. Kịch bản khởi đầu thường rất nhẹ nhàng:
 
@@ -31,7 +31,7 @@ Bài viết này sẽ không cung cấp hàng trăm dòng code mẫu để bạn
 
 ---
 
-## 🏗️ Bối cảnh & Cơ chế vận hành bên dưới (Under the Hood)
+## Bối cảnh & Cơ chế vận hành bên dưới (Under the Hood)
 
 Để hiểu rõ tại sao những hành vi trên lại xảy ra, chúng ta cần nhìn vào cách thức Boto3 giao tiếp với các phân vùng lưu trữ (partitions) của DynamoDB qua hai sơ đồ kiến trúc sau:
 
@@ -45,10 +45,10 @@ Sơ đồ dưới đây mô tả hành trình từ lúc client gửi yêu cầu 
 
 Điểm mấu chốt gây hiểu lầm cho nhiều lập trình viên nằm ở **thứ tự xử lý** giữa việc đọc dữ liệu thô và việc áp dụng bộ lọc trên máy chủ DynamoDB.
 
-> ⚠️ **Quy luật bất biến:** DynamoDB thực hiện bước **1 & 2 (Đọc dữ liệu thô từ đĩa cứng)** trước khi thực hiện bước **3 (Lọc dữ liệu trên bộ nhớ)**. Sự tách biệt này chính là nguồn gốc của cái bẫy phân trang đầu tiên.
+> **Quy luật bất biến:** DynamoDB thực hiện bước **1 & 2 (Đọc dữ liệu thô từ đĩa cứng)** trước khi thực hiện bước **3 (Lọc dữ liệu trên bộ nhớ)**. Sự tách biệt này chính là nguồn gốc của cái bẫy phân trang đầu tiên.
 ---
 
-## 🔍 Bóc tách 1: Giới hạn vật lý 1MB và nghịch lý "Scan rỗng nhưng dữ liệu vẫn còn"
+## Bóc tách 1: Giới hạn vật lý 1MB và nghịch lý "Scan rỗng nhưng dữ liệu vẫn còn"
 
 ### Giới hạn cứng 1MB (1MB Hard Limit)
 Trong mỗi một network round-trip, DynamoDB đặt ra một giới hạn cứng: **chỉ quét tối đa 1 MB dữ liệu thô** từ các phân vùng lưu trữ.
@@ -82,7 +82,7 @@ Nguyên tắc vàng cần ghi nhớ:
 
 ---
 
-## 🔍 Bóc tách 2: Cơn ác mộng `Decimal` — Khi chuẩn số học xung đột với chuẩn truyền tải JSON
+## Bóc tách 2: Cơn ác mộng `Decimal` — Khi chuẩn số học xung đột với chuẩn truyền tải JSON
 
 Sau khi vượt qua bẫy phân trang và lấy về đầy đủ dữ liệu, lập trình viên thường tự tin gọi hàm xuất file:
 `json.dump(items, file)` — và ngay lập tức gặp lỗi:
@@ -118,7 +118,7 @@ Vấn đề nảy sinh từ việc thư viện `json` mặc định của Python
 
 ---
 
-## 🔍 Bóc tách 3: Ảo tưởng về `FilterExpression` và cái giá đắt đỏ của thao tác `Scan` trong Production
+## Bóc tách 3: Ảo tưởng về `FilterExpression` và cái giá đắt đỏ của thao tác `Scan` trong Production
 
 Một trong những nhận thức sai lầm phổ biến và tai hại nhất về mặt tài chính trong DynamoDB là:
 
@@ -171,7 +171,7 @@ Cách tính phí của DynamoDB dựa trên **lượng dữ liệu thô mà nó 
 
 ---
 
-## ⚖️ Đúc kết & Bài học tư duy kiến trúc
+## Đúc kết & Bài học tư duy kiến trúc
 
 Làm việc với các dịch vụ điện toán đám mây và cơ sở dữ liệu phân tán không chỉ đơn thuần là việc nhớ tên hàm SDK hay viết được vài dòng script chạy được trên máy local. Những chi tiết kiến trúc ngầm định bên dưới chính là ranh giới giữa một đoạn mã nghiệp dư và một hệ thống chuẩn Production:
 
@@ -185,3 +185,7 @@ Làm việc với các dịch vụ điện toán đám mây và cơ sở dữ li
 > *"Hiểu được cơ chế lưu trữ phân tán bên dưới nắp capo quan trọng hơn nhiều việc thuộc lòng cú pháp thư viện. Khi bạn tôn trọng cách thức dịch vụ đám mây vận hành, bạn sẽ viết ra những đoạn mã vừa bền bỉ, vừa tiết kiệm chi phí cho doanh nghiệp."*
 
 Hy vọng những phân tích chuyên sâu trong bài viết này sẽ giúp bạn tự tin hơn khi thiết kế, vận hành và trích xuất dữ liệu từ Amazon DynamoDB mà không còn phải giật mình trước những lỗi ngoại lệ hay những hóa đơn đám mây bất ngờ!
+
+## Minh chứng
+
+[Xem bài đăng Blog 3 trên Facebook](https://www.facebook.com/photo/?fbid=1389152239965840)

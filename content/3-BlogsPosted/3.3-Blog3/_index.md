@@ -6,9 +6,9 @@ chapter: false
 pre: " <b> 3.3. </b> "
 ---
 
-# 🐍 Boto3 and DynamoDB: When the "Seemingly Simple" Scan Becomes an Architectural Trap
+# Boto3 and DynamoDB: When the "Seemingly Simple" Scan Becomes an Architectural Trap
 
-## 📝 Introduction: A Tale from a "10-Minute" Task
+## Introduction: A Tale from a "10-Minute" Task
 
 When working with data services on AWS using Python, **Boto3** and **Amazon DynamoDB** are practically the most familiar duo for every cloud engineer. The initial scenario is usually deceptively simple:
 
@@ -31,7 +31,7 @@ This post won't just dump hundreds of lines of boilerplate code for you to copy-
 
 ---
 
-## 🏗️ Context & Under the Hood Mechanics
+## Context & Under the Hood Mechanics
 
 To understand why these behaviors occur, we need to examine how Boto3 communicates with DynamoDB storage partitions:
 
@@ -45,11 +45,11 @@ The data extraction journey starts from the client request, traverses IAM authen
 
 The critical misunderstanding for many developers lies in the **order of operations** between reading raw data and applying filters on the DynamoDB server.
 
-> ⚠️ **The Golden Rule:** DynamoDB executes steps **1 & 2 (Read raw data from physical disk storage)** BEFORE executing step **3 (Filter data in memory)**. This exact separation is the root cause of the first pagination pitfall.
+> **The Golden Rule:** DynamoDB executes steps **1 & 2 (Read raw data from physical disk storage)** BEFORE executing step **3 (Filter data in memory)**. This exact separation is the root cause of the first pagination pitfall.
 
 ---
 
-## 🔍 Deep Dive 1: The 1MB Physical Limit and the "Empty Scan with Data Remaining" Paradox
+## Deep Dive 1: The 1MB Physical Limit and the "Empty Scan with Data Remaining" Paradox
 
 ### The 1MB Hard Limit
 In every single network round-trip, DynamoDB imposes a hard limit: **it will scan a maximum of 1 MB of raw data** from storage partitions.
@@ -83,7 +83,7 @@ Golden rules to remember:
 
 ---
 
-## 🔍 Deep Dive 2: The `Decimal` Nightmare — When Precision Standards Clash with JSON Serialization
+## Deep Dive 2: The `Decimal` Nightmare — When Precision Standards Clash with JSON Serialization
 
 Once past the pagination trap and having retrieved the full dataset, developers confidently call the export function:
 `json.dump(items, file)` — only to be greeted by an immediate crash:
@@ -119,7 +119,7 @@ To resolve this without compromising data integrity, you have three design optio
 
 ---
 
-## 🔍 Deep Dive 3: The `FilterExpression` Illusion and the True Cost of `Scan` in Production
+## Deep Dive 3: The `FilterExpression` Illusion and the True Cost of `Scan` in Production
 
 One of the most widespread and financially destructive misconceptions in DynamoDB is:
 
@@ -172,7 +172,7 @@ DynamoDB charges you based on the **raw volume of data read from physical disk p
 
 ---
 
-## ⚖️ Summary & Architectural Takeaways
+## Summary & Architectural Takeaways
 
 Working with cloud services and distributed databases requires more than memorizing SDK function calls or writing a quick local script. Understanding the internal storage and execution model is what separates amateur code from production-grade engineering:
 
@@ -186,3 +186,7 @@ Working with cloud services and distributed databases requires more than memoriz
 > *"Understanding the distributed storage mechanisms under the hood matters far more than memorizing SDK syntax. When you respect how cloud services are engineered, your solutions become resilient, scalable, and cost-effective."*
 
 Hopefully, this deep dive provides you with the architectural clarity needed to design, operate, and extract data from Amazon DynamoDB reliably—without unwelcome runtime exceptions or surprise cloud bills!
+
+## Published post
+
+[View Blog 3 on Facebook](https://www.facebook.com/photo/?fbid=1389152239965840)

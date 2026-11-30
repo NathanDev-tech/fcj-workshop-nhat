@@ -6,9 +6,9 @@ chapter: false
 pre: " <b> 3.2. </b> "
 ---
 
-# 🦆 Aurora PostgreSQL + Embedded DuckDB: Querying the Data Lake Without ETL — But at What Cost?
+# Aurora PostgreSQL + Embedded DuckDB: Querying the Data Lake Without ETL — But at What Cost?
 
-## 📝 Introduction
+## Introduction
 
 In modern transactional systems, one architectural dilemma comes up constantly:
 
@@ -36,7 +36,7 @@ The six scenarios below use a retail example to look at the trade-offs.
 
 ---
 
-## 🏗️ Architecture / Context
+## Architecture / Context
 
 
 Let's contrast the two architectural paradigms:
@@ -75,7 +75,7 @@ Let's run through the experiments and examine what happens when this architectur
 
 ---
 
-## 🔍 Experiment 1: 🔄 What Happens If We Eliminate the ETL Pipeline?
+## Experiment 1: What Happens If We Eliminate the ETL Pipeline?
 
 ### The Promise
 
@@ -130,7 +130,7 @@ The data isn't missing; the **compute burden has simply moved**. Instead of a de
 
 ---
 
-## 🔍 Experiment 2: ⚡ How Does Embedded DuckDB Optimize Reads (And When Does It Fail)?
+## Experiment 2: How Does Embedded DuckDB Optimize Reads (And When Does It Fail)?
 
 ### The Mechanics
 
@@ -155,7 +155,7 @@ AWS documents that the cache is cleared when the DB instance restarts or fails o
 
 ---
 
-## 🔍 Experiment 3: 💥 What Happens If the Analytical Query Runs Out of RAM?
+## Experiment 3: What Happens If the Analytical Query Runs Out of RAM?
 
 ### The Memory Reality in Aurora
 
@@ -189,7 +189,7 @@ Because `shared_buffers` dominates RAM, the memory budget available for large ha
 
 ---
 
-## 🔍 Experiment 4: 🛡️ Does Adding an Aurora Dedicated Reader Solve All Contention?
+## Experiment 4: Does Adding an Aurora Dedicated Reader Solve All Contention?
 
 ### The Natural Defense
 
@@ -220,15 +220,15 @@ You must strictly enforce `statement_timeout` on the analytics reader and contin
 
 ---
 
-## 🔍 Experiment 5: 🚫 What Happens When You Try to Write or Use Complex Postgres Types?
+## Experiment 5: What Happens When You Try to Write or Use Complex Postgres Types?
 
 Before redesigning your architecture around DuckDB foreign tables, you must test against the feature's strict boundaries:
 
 ### 1. Read-Only Enforcement
 
 Foreign tables in Aurora Analytics are strictly read-only:
-- `INSERT INTO ft_purchase_history ...` ❌ Fails.
-- `UPDATE`, `DELETE`, `TRUNCATE`, and `COPY FROM` ❌ Fails.
+- The foreign table does not support writes with `INSERT INTO ft_purchase_history ...`.
+- It also does not support `UPDATE`, `DELETE`, `TRUNCATE`, or `COPY FROM`.
 If your application needs to write back or mutate lakehouse data, you still need Iceberg catalog tools, Spark, or Athena.
 
 ### 2. Missing Data Type Mappings
@@ -247,7 +247,7 @@ Aurora supports `JSON` and `UUID` as foreign-table column types. It does not sup
 
 ---
 
-## 🔍 Experiment 6: 💸 What Happens to the AWS Bill?
+## Experiment 6: What Happens to the AWS Bill?
 
 AWS documentation states that the `aurora_analytics` feature itself carries **no additional software license charge**.
 
@@ -274,7 +274,7 @@ When many users run large queries at the same time, Aurora Serverless v2 can use
 
 ---
 
-## 📌 Summary — Architecture Thinking Framework
+## Summary — Architecture Thinking Framework
 
 ### The Common Pattern
 
@@ -289,8 +289,8 @@ When you bring the Data Lake into PostgreSQL:
 When deciding whether to adopt Aurora + DuckDB direct lake querying, ask:
 
 **1. "What is the query shape and frequency?"**
-- Point-lookups joining 100 active rows with filtered historical aggregates? 👉 **Adopt DuckDB Foreign Tables.**
-- Heavy aggregate scans across 500 million rows multiple times per minute? 👉 **Keep a dedicated OLAP engine (Athena, Redshift, Snowflake, ClickHouse).**
+- Point-lookups joining 100 active rows with filtered historical aggregates? **Adopt DuckDB Foreign Tables.**
+- Heavy aggregate scans across 500 million rows multiple times per minute? **Keep a dedicated OLAP engine (Athena, Redshift, Snowflake, ClickHouse).**
 
 **2. "Can our team tolerate schema strictness and read-only semantics?"**
 - Does the lake schema change frequently? Are there unsupported types like `JSONB` or `ARRAY`? If yes, foreign tables will create schema maintenance friction.
@@ -318,3 +318,7 @@ A staff architect looks at the exact same release and asks:
 > **"If an un-indexed query scans a 500GB S3 table on our reader during peak Black Friday traffic, what happens to our primary instance's transaction logs and replication lag?"**
 
 True architectural thinking begins when you look past the feature announcement and plan for the operational trade-offs underneath.
+
+## Published post
+
+[View Blog 2 on Facebook](https://www.facebook.com/photo/?fbid=1375378348009896)

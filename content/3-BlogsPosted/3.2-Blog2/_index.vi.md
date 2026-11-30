@@ -6,9 +6,9 @@ chapter: false
 pre: " <b> 3.2. </b> "
 ---
 
-# 🦆 Aurora PostgreSQL + DuckDB nhúng: Truy vấn Data Lake không cần ETL — nhưng phải đánh đổi điều gì?
+# Aurora PostgreSQL + DuckDB nhúng: Truy vấn Data Lake không cần ETL — nhưng phải đánh đổi điều gì?
 
-## 📝 Giới thiệu
+## Giới thiệu
 
 Trong các hệ thống giao dịch hiện đại, một bài toán kiến trúc liên tục được đặt ra:
 
@@ -36,7 +36,7 @@ Sáu tình huống dưới đây dùng ví dụ bán lẻ để phân tích nh�
 
 ---
 
-## 🏗️ Kiến trúc / Bối cảnh
+## Kiến trúc / Bối cảnh
 
 Hãy so sánh hai mô hình kiến trúc:
 
@@ -74,7 +74,7 @@ Hãy lần lượt xem xét các thử nghiệm và tìm hiểu điều gì xả
 
 ---
 
-## 🔍 Thử nghiệm 1: 🔄 Điều gì xảy ra nếu chúng ta loại bỏ pipeline ETL?
+## Thử nghiệm 1: Điều gì xảy ra nếu chúng ta loại bỏ pipeline ETL?
 
 ### Lời hứa về lợi ích
 
@@ -129,7 +129,7 @@ Dữ liệu không hề biến mất; **gánh nặng tính toán chỉ đơn gi�
 
 ---
 
-## 🔍 Thử nghiệm 2: ⚡ DuckDB nhúng tối ưu thao tác đọc như thế nào (và khi nào nó thất bại)?
+## Thử nghiệm 2: DuckDB nhúng tối ưu thao tác đọc như thế nào (và khi nào nó thất bại)?
 
 ### Cơ chế hoạt động
 
@@ -155,7 +155,7 @@ Theo AWS, cache bị xóa khi DB instance khởi động lại hoặc xảy ra f
 
 ---
 
-## 🔍 Thử nghiệm 3: 💥 Điều gì xảy ra khi truy vấn phân tích hết RAM?
+## Thử nghiệm 3: Điều gì xảy ra khi truy vấn phân tích hết RAM?
 
 ### Thực tế về bộ nhớ trong Aurora
 
@@ -189,7 +189,7 @@ Vì `shared_buffers` chiếm phần lớn RAM, ngân sách bộ nhớ còn lại
 
 ---
 
-## 🔍 Thử nghiệm 4: 🛡️ Thêm Aurora Dedicated Reader có giải quyết được mọi tranh chấp tài nguyên không?
+## Thử nghiệm 4: Thêm Aurora Dedicated Reader có giải quyết được mọi tranh chấp tài nguyên không?
 
 ### Giải pháp phòng vệ dễ nghĩ đến
 
@@ -222,7 +222,7 @@ Bạn phải áp dụng nghiêm ngặt `statement_timeout` trên analytics reade
 
 ---
 
-## 🔍 Thử nghiệm 5: 🚫 Điều gì xảy ra khi bạn cố ghi dữ liệu hoặc sử dụng các kiểu dữ liệu Postgres phức tạp?
+## Thử nghiệm 5: Điều gì xảy ra khi bạn cố ghi dữ liệu hoặc sử dụng các kiểu dữ liệu Postgres phức tạp?
 
 Trước khi thiết kế lại kiến trúc xoay quanh DuckDB foreign table, bạn cần kiểm tra các giới hạn nghiêm ngặt của tính năng này:
 
@@ -230,8 +230,8 @@ Trước khi thiết kế lại kiến trúc xoay quanh DuckDB foreign table, b�
 
 Foreign table trong Aurora Analytics bị giới hạn nghiêm ngặt ở chế độ chỉ đọc:
 
-- `INSERT INTO ft_purchase_history ...` ❌ Thất bại.
-- `UPDATE`, `DELETE`, `TRUNCATE` và `COPY FROM` ❌ Thất bại.
+- Không thể dùng `INSERT INTO ft_purchase_history ...` để ghi vào foreign table.
+- Foreign table cũng không hỗ trợ `UPDATE`, `DELETE`, `TRUNCATE` và `COPY FROM`.
 
 Nếu ứng dụng cần ghi ngược hoặc thay đổi dữ liệu lakehouse, bạn vẫn cần các công cụ Iceberg catalog, Spark hoặc Athena.
 
@@ -251,7 +251,7 @@ Aurora hỗ trợ `JSON` và `UUID` làm kiểu cột của foreign table. Đị
 
 ---
 
-## 🔍 Thử nghiệm 6: 💸 Hóa đơn AWS sẽ thay đổi như thế nào?
+## Thử nghiệm 6: Hóa đơn AWS sẽ thay đổi như thế nào?
 
 Tài liệu AWS nêu rõ bản thân tính năng `aurora_analytics` **không phát sinh thêm phí giấy phép phần mềm**.
 
@@ -278,7 +278,7 @@ Khi nhiều người chạy truy vấn lớn cùng lúc, Aurora Serverless v2 c�
 
 ---
 
-## 📌 Tổng kết — Khung tư duy kiến trúc
+## Tổng kết — Khung tư duy kiến trúc
 
 ### Mô hình phổ biến
 
@@ -295,8 +295,8 @@ Khi quyết định có nên sử dụng truy vấn trực tiếp Data Lake bằ
 
 **1. "Hình dạng và tần suất truy vấn là gì?"**
 
-- Các truy vấn tra cứu từng điểm kết hợp 100 dòng đang hoạt động với dữ liệu lịch sử đã tổng hợp và lọc? 👉 **Sử dụng DuckDB Foreign Table.**
-- Các lượt quét tổng hợp nặng trên 500 triệu dòng, lặp lại nhiều lần mỗi phút? 👉 **Tiếp tục sử dụng một OLAP engine chuyên dụng (Athena, Redshift, Snowflake, ClickHouse).**
+- Các truy vấn tra cứu từng điểm kết hợp 100 dòng đang hoạt động với dữ liệu lịch sử đã tổng hợp và lọc? **Sử dụng DuckDB Foreign Table.**
+- Các lượt quét tổng hợp nặng trên 500 triệu dòng, lặp lại nhiều lần mỗi phút? **Tiếp tục sử dụng một OLAP engine chuyên dụng (Athena, Redshift, Snowflake, ClickHouse).**
 
 **2. "Đội ngũ của chúng ta có thể chấp nhận schema nghiêm ngặt và ngữ nghĩa chỉ đọc không?"**
 
@@ -326,3 +326,7 @@ Một kiến trúc sư cấp cao nhìn vào chính bản phát hành đó và đ
 > **"Nếu một truy vấn không có index quét một bảng S3 500 GB trên reader trong thời điểm lưu lượng Black Friday đạt đỉnh, điều gì sẽ xảy ra với transaction log và độ trễ replication của instance primary?"**
 
 Tư duy kiến trúc thực sự bắt đầu khi bạn nhìn xa hơn thông báo về tính năng mới và lập kế hoạch cho những đánh đổi vận hành ẩn phía sau nó.
+
+## Minh chứng
+
+[Xem bài đăng Blog 2 trên Facebook](https://www.facebook.com/photo/?fbid=1375378348009896)

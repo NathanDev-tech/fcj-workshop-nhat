@@ -6,9 +6,9 @@ chapter: false
 pre: " <b> 3.1. </b> "
 ---
 
-# ☁️ I Tried to "Break" an AWS Architecture by Removing Each Service
+# I Tried to "Break" an AWS Architecture by Removing Each Service
 
-## 📝 Introduction
+## Introduction
 
 When I first started learning AWS, I tended to memorize each service like this:
 
@@ -30,7 +30,7 @@ So I tried a different learning approach:
 
 > **What happens if I remove each service from the architecture?**
 
-## 🏗️ Architecture / Context
+## Architecture / Context
 
 **Route 53 → CloudFront → AWS WAF → VPC → ALB → Auto Scaling EC2 → RDS Multi-AZ**
 
@@ -44,7 +44,7 @@ Now, let's start removing each layer.
 
 ---
 
-## 🔍 Experiment 1: 🌐 What Happens If I Remove the Internet Gateway?
+## Experiment 1: What Happens If I Remove the Internet Gateway?
 
 Before discussing CloudFront or the Application Load Balancer, I need to understand the Internet Gateway (IGW), because it is one of the most fundamental networking components in a VPC architecture.
 
@@ -100,7 +100,7 @@ The Internet Gateway is a fundamental networking component when the architecture
 
 ---
 
-## 🔍 Experiment 2: 🚪 What Happens If I Remove the NAT Gateway?
+## Experiment 2: What Happens If I Remove the NAT Gateway?
 
 ### What does a NAT Gateway do, and why is it in a Public Subnet?
 
@@ -196,7 +196,7 @@ The NAT Gateway is easy to overlook because users do not interact with it direct
 
 ---
 
-## 🔍 Experiment 3: 🌍 What Happens If I Remove CloudFront?
+## Experiment 3: What Happens If I Remove CloudFront?
 
 ### What does CloudFront do in this architecture?
 
@@ -250,7 +250,7 @@ CloudFront is not only a CDN. In this architecture, it also provides an edge lay
 
 ---
 
-## 🔍 Experiment 4: 🛡️ What Happens If I Remove AWS WAF?
+## Experiment 4: What Happens If I Remove AWS WAF?
 
 ### What does AWS WAF do, and why is it associated with CloudFront?
 
@@ -311,7 +311,7 @@ WAF is valuable because it enables request-level inspection and filtering before
 
 ---
 
-## 🔍 Experiment 5: ⚖️ What Happens If I Remove the Application Load Balancer?
+## Experiment 5: What Happens If I Remove the Application Load Balancer?
 
 ### What does the ALB do in this architecture?
 
@@ -363,7 +363,7 @@ The ALB is the application traffic distribution layer between the public entry p
 
 ---
 
-## 🔍 Experiment 6: 📈 What Happens If I Remove Auto Scaling?
+## Experiment 6: What Happens If I Remove Auto Scaling?
 
 ### What does an Auto Scaling Group do?
 
@@ -412,7 +412,7 @@ Auto Scaling is not just about adding servers when CPU is high. It is an **autom
 
 ---
 
-## 🔍 Experiment 7: 🗄️ What Happens If I Replace RDS with a Database on EC2?
+## Experiment 7: What Happens If I Replace RDS with a Database on EC2?
 
 ### RDS Multi-AZ in this architecture
 
@@ -473,7 +473,7 @@ The main value of RDS is not simply providing a database engine. It is reducing 
 
 ---
 
-## 🔍 Experiment 8: 📊 What Happens If I Remove CloudWatch?
+## Experiment 8: What Happens If I Remove CloudWatch?
 
 ### CloudWatch in this architecture
 
@@ -525,7 +525,7 @@ CloudWatch is not part of the application request flow, but it is a critical par
 
 ---
 
-## 📌 Summary — Architecture Thinking Framework
+## Summary — Architecture Thinking Framework
 
 ### The common pattern
 
@@ -586,3 +586,6 @@ A more experienced engineer may look at the same diagram and ask:
 
 That second question is where architecture thinking begins.
 
+## Published post
+
+[View Blog 1 on Facebook](https://www.facebook.com/photo/?fbid=1349842040563527)
