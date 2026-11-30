@@ -32,7 +32,7 @@ SNS delivers one published message to its subscribers. Lambda processes events s
 
 **API Gateway tests.** The test starts with a JSON request sent directly to the HTTP API route. Then we will call the same route from the website. We will check the URL, HTTP status, displayed response, and `request_id` if Lambda returns one. These details help us find whether a failure is in the browser, API Gateway, or the handler.
 
-**AWS WAF.** We checked which CloudFront distribution had a web ACL. [Section 5.5.5]({{< relref "/5-Workshop/5.5-Serverless/5.5.5-AWS-WAF/" >}}) records that check and shows how to attach the web ACL to the website distribution.
+**AWS WAF.** We attached the RakiBookery web ACL to the CloudFront distribution that serves the website. [Section 5.5.5]({{< relref "/5-Workshop/5.5-Serverless/5.5.5-AWS-WAF/" >}}) shows how to set up and check the link.
 
 ## Results and lessons learned
 

@@ -32,7 +32,7 @@ SNS phân phối một bản tin đến các bên đã đăng ký. Lambda xử l
 
 **Kiểm thử qua API Gateway.** Quy trình kiểm thử bắt đầu bằng việc gửi yêu cầu JSON trực tiếp đến route của HTTP API. Sau đó, nhóm sẽ gọi cùng route từ giao diện website và đối chiếu URL, mã trạng thái HTTP, phản hồi hiển thị và `request_id` nếu Lambda trả về. Các thông tin này giúp xác định lỗi ở trình duyệt, API Gateway hay hàm xử lý.
 
-**AWS WAF.** Nhóm đối chiếu Web ACL với các distribution của CloudFront. [Mục 5.5.5]({{< relref "/5-Workshop/5.5-Serverless/5.5.5-AWS-WAF/" >}}) ghi lại lần kiểm tra và hướng dẫn gắn Web ACL với distribution phục vụ website.
+**AWS WAF.** Nhóm gắn Web ACL của RakiBookery vào CloudFront distribution phục vụ website. [Mục 5.5.5]({{< relref "/5-Workshop/5.5-Serverless/5.5.5-AWS-WAF/" >}}) hướng dẫn cách thiết lập và kiểm tra liên kết này.
 
 ## Kết quả và bài học
 
