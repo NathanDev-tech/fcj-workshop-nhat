@@ -41,12 +41,12 @@ Truy cập kho mã nguồn GitHub của dự án và tải/kiểm tra file workf
 
 ### Chi tiết các Jobs trong Pipeline
 
-Pipeline bao gồm 6 giai đoạn (Jobs) chính:
+Pipeline bao gồm 5 giai đoạn (Jobs) chính:
 
 #### Job 1: `lint` — PHP Lint & Static Analysis
 | Mục | Chi tiết |
 | :--- | :--- |
-| **Trigger** | Mọi lệnh Push/PR có thay đổi thuộc `src/**`, `Dockerfile`, `composer.json`, `tests/**`, `e2e/**` |
+| **Trigger** | Mọi lệnh Push/PR có thay đổi thuộc `src/**`, `Dockerfile`, `composer.json`, `tests/**`, `.github/workflows/deploy.yml` |
 | **Runner** | `ubuntu-latest` |
 | **Môi trường** | PHP 8.2 với Composer v2, extensions: `curl`, `pdo_mysql`, `mbstring`, `xml`, `zip` |
 | **Syntax Check** | `php -l` — quét toàn bộ file `.php` trong `src/`, lỗi cú pháp sẽ block pipeline |
@@ -61,25 +61,14 @@ Pipeline bao gồm 6 giai đoạn (Jobs) chính:
 | **Phụ thuộc** | Yêu cầu Job `lint` phải Pass |
 | **Runner** | `ubuntu-latest` |
 | **Môi trường** | PHP 8.2 với extension `pcntl`, `APP_ENV=testing` |
-| **Testing** | `vendor/bin/phpunit --colors=always --testdox` (bỏ qua nếu chưa cài PHPUnit) |
+| **Testing** | `vendor/bin/phpunit --colors=always --testdox` — **bắt buộc fail** nếu PHPUnit không có hoặc không tìm thấy file test nào trong `tests/` |
 | **Caching** | Composer cache theo hash của `composer.lock` |
 
 
-#### Job 3: `e2e-tests` — Playwright E2E Tests
+#### Job 3: `build-and-push` — Build & Push Docker Image lên ECR
 | Mục | Chi tiết |
 | :--- | :--- |
-| **Phụ thuộc** | Yêu cầu Job `test` phải Pass |
-| **Runner** | `ubuntu-latest` |
-| **Môi trường** | PHP 8.2 + Node.js 22, Playwright Chromium headless |
-| **App Server** | PHP built-in server chạy tại `127.0.0.1:8080` trỏ vào `src/public/` |
-| **Phạm vi** | Chạy các test kịch bản trọng yếu từ thư mục `e2e/` với `BASE_URL=http://127.0.0.1:8080` |
-| **Artifact** | Báo cáo Playwright được lưu trữ 7 ngày trên GitHub Actions |
-
-
-#### Job 4: `build-and-push` — Build & Push Docker Image lên ECR
-| Mục | Chi tiết |
-| :--- | :--- |
-| **Phụ thuộc** | Yêu cầu cả ba Jobs `lint`, `test`, `e2e-tests` đều phải Pass |
+| **Phụ thuộc** | Yêu cầu cả hai Jobs `lint` và `test` đều phải Pass |
 | **Điều kiện** | Chỉ kích hoạt khi push trực tiếp vào nhánh `main` |
 | **Xác thực AWS** | Sử dụng OIDC để Assume Role vào `secrets.AWS_ROLE_ARN` |
 | **Image Tag** | Gắn đồng thời tag `latest` và `sha-<7_ký_tự_commit>` |
@@ -87,23 +76,22 @@ Pipeline bao gồm 6 giai đoạn (Jobs) chính:
 | **Output** | Xuất `image` (URI đầy đủ kèm SHA tag) để Job tiếp theo sử dụng |
 
 
-#### Job 5: `deploy` — Triển khai lên Amazon ECS
+#### Job 4: `deploy` — Triển khai lên Amazon ECS
 | Mục | Chi tiết |
 | :--- | :--- |
 | **Phụ thuộc** | Yêu cầu Job `build-and-push` thành công |
 | **Điều kiện** | Chỉ kích hoạt khi push vào nhánh `main` |
 | **Environment** | `production` với `url` trỏ đến `APP_URL` (ALB endpoint) |
 | **Chiến lược** | Render Task Definition mới → Rolling Update trên ECS Service, chờ service ổn định (`wait-for-service-stability: true`) |
-| **Xác thực AWS** | OIDC Assume Role (tương tự Job 4) |
+| **Xác thực AWS** | OIDC Assume Role (tương tự Job 3) |
 
 
-#### Job 6: `smoke-tests` — Kiểm tra sau Triển khai
+#### Job 5: `smoke-tests` — Kiểm tra sau Triển khai
 | Mục | Chi tiết |
 | :--- | :--- |
 | **Phụ thuộc** | Yêu cầu Job `deploy` hoàn tất |
 | **Điều kiện** | Chỉ chạy khi push vào nhánh `main` |
-| **Khởi động** | Chờ 20 giây để service ổn định trước khi kiểm tra |
-| **Health Check** | Kiểm tra các trang: `/`, `/books`, `/login`, `/cart`, `/about` |
+| **Health Check** | Kiểm tra homepage (`/`) và các trang trọng yếu: `/books`, `/login`, `/cart`, `/about` |
 | **Tiêu chí PASS** | Mã HTTP trả về < 500 và khác `000` (tức không timeout) |
 
 ---
@@ -112,11 +100,11 @@ Pipeline bao gồm 6 giai đoạn (Jobs) chính:
 
 | Sự kiện (Event) | Nhánh (Branches) | Các Jobs được thực thi |
 | :--- | :--- | :--- |
-| **Push** | `main` | Tất cả 6 jobs: `lint` → `test` → `e2e-tests` → `build-and-push` → `deploy` → `smoke-tests` |
-| **Push** | `develop`, `feature/**` | Chỉ 3 jobs kiểm thử: `lint`, `test`, `e2e-tests` |
-| **Pull Request** | Gửi vào `main` | Chỉ 3 jobs kiểm thử: `lint`, `test`, `e2e-tests` |
+| **Push** | `main` | Tất cả 5 jobs: `lint` → `test` → `build-and-push` → `deploy` → `smoke-tests` |
+| **Push** | `develop`, `feature/**` | Chỉ 2 jobs kiểm thử: `lint`, `test` |
+| **Pull Request** | Gửi vào `main` | Chỉ 2 jobs kiểm thử: `lint`, `test` |
 
-> **Lưu ý:** Pipeline chỉ kích hoạt khi có thay đổi tại các path: `src/**`, `docker/**`, `Dockerfile`, `composer.json`, `composer.lock`, `tests/**`, `e2e/**`, `.github/workflows/deploy.yml`.
+> **Lưu ý:** Pipeline chỉ kích hoạt khi có thay đổi tại các path: `src/**`, `tests/**`, `Dockerfile`, `composer.json`, `composer.lock`, `.github/workflows/deploy.yml`.
 
 ---
 
