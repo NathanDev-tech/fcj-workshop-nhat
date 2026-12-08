@@ -91,4 +91,4 @@ Ngoài kiến thức kỹ thuật, điều mình mang về là tinh thần của
 
 ### 7. Hình ảnh sự kiện
 
-!![AWS Student Community Day Vietnam 2026](/images/4-EventParticipated/event4.jpg)
+!![AWS Student Community Day Vietnam 2026](/fcj-workshop-nhat/images/4-EventParticipated/event4.jpg)
