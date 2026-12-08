@@ -38,3 +38,12 @@ pre: " <b> 4. </b> "
 &emsp;**Location:** 26th Floor, Bitexco Tower, 02 Hai Trieu Street, Saigon Ward, Ho Chi Minh City
 
 &emsp;**Role:** Attendee
+
+### [Event 4](4.4-Event4/)  
+&emsp;**Event Name:** AWS Student Community Day Vietnam 2026
+
+&emsp;**Date & Time:** 09:00, November 21, 2026
+
+&emsp;**Location:** 26th Floor, Bitexco Tower, 02 Hai Trieu Street, Saigon Ward, Ho Chi Minh City
+
+&emsp;**Role:** Attendee
