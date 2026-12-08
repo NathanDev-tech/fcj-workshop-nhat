@@ -6,7 +6,7 @@ chapter: false
 pre: " <b> 4.4. </b> "
 ---
 
-### Bài Thu Hoạch: "AWS Student Community Day Vietnam 2026"
+# Bài Thu Hoạch: "AWS Student Community Day Vietnam 2026"
 
 #### 1.1. Thông tin chung
 

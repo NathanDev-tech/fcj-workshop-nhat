@@ -6,7 +6,7 @@ chapter: false
 pre: " <b> 4.4. </b> "
 ---
 
-### Summary Report: "AWS Student Community Day Vietnam 2026"
+# Summary Report: "AWS Student Community Day Vietnam 2026"
 
 #### 1.1. General information
 
@@ -16,7 +16,7 @@ pre: " <b> 4.4. </b> "
 
 I went to this event in person. I am an OJT intern in the First Cloud AI Journey (FCAJ) program, so I was very excited to go. It was the biggest tech event of the year for students in Vietnam who love cloud computing and AI.
 
-#### 1.2. Goals of the event
+#### 1.2. Event Objectives
 
 - To create a large tech event where students can plan how to build their skills and find more career chances in the age of Cloud and AI.
 - To help students learn practical knowledge and career views from experienced speakers.
