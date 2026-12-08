@@ -1,9 +1,9 @@
 ---
 title: "Event 4"
 date: 2026-11-21
-weight: 3
+weight: 4
 chapter: false
-pre: " <b> 4.3. </b> "
+pre: " <b> 4.4. </b> "
 ---
 
 ### Summary Report: "AWS Student Community Day Vietnam 2026"
@@ -91,4 +91,4 @@ Besides technical knowledge, I take home the spirit of the Builder community: Le
 
 ### 7. Event photos
 
-![AWS Student Community Day Vietnam 2026](/images/4-EventParticipated/event4.jpg)
+![AWS Student Community Day Vietnam 2026](/fcj-workshop-nhat/images/4-EventParticipated/event4.jpg)
