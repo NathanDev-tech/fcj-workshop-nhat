@@ -55,7 +55,7 @@ Trước khi triển khai đề xuất, dự án RakiBookery mới chỉ tồn t
 
 #### Kiến trúc tổng thể
 
-![AWS Diagram](/fcj-workshop-nhat/images/5-Workshop/5.1-Workshop-overview/aws_diagram.jpg)
+![AWS Diagram](/images/5-Workshop/5.1-Workshop-overview/aws_diagram.jpg)
 
 Kiến trúc triển khai được xây dựng trên hai Availability Zone để cải thiện tính sẵn sàng:
 
@@ -96,7 +96,7 @@ Kiến trúc triển khai được xây dựng trên hai Availability Zone để
 
 #### Kiến trúc kết nối dịch vụ
 
-![AWS Diagram](/fcj-workshop-nhat/images/5-Workshop/5.1-Workshop-overview/aws_diagram2.jpg)
+![AWS Diagram](/images/5-Workshop/5.1-Workshop-overview/aws_diagram2.jpg)
 
 - Người dùng truy cập ứng dụng qua Internet Gateway và Application Load Balancer (ALB).
 - Frontend và backend được đóng gói thành container, vận hành bằng Amazon ECS Fargate trong ECS Cluster.
@@ -128,16 +128,21 @@ Kiến trúc triển khai được xây dựng trên hai Availability Zone để
 
 ### 5. Ngân sách dự kiến
 
-Hệ thống tối ưu hóa chi phí dựa trên mô hình **AWS Pay-As-You-Go** và **Serverless**, tận dụng tối đa các hạn mức dịch vụ tại Region Singapore (`ap-southeast-1`).
+Hệ thống áp dụng mô hình **AWS Pay-As-You-Go** tại Region Singapore (`ap-southeast-1`). Bảng dưới đây là ước tính sơ bộ cho một tháng vận hành liên tục theo kiến trúc hai AZ, lưu lượng thấp; số tiền thực tế phụ thuộc cấu hình và mức sử dụng.
 
-| Dịch vụ AWS | Cấu hình & Vai trò theo kiến trúc |
-| --- | --- |
-| **Amazon ECS Fargate** | Chạy backend PHP container theo nhu cầu tài nguyên thực tế của Task Definition, tối ưu chi phí idle. |
-| **Amazon RDS MySQL** | Khởi tạo RDS instance trong Private Subnet với dung lượng lưu trữ phù hợp cho `bookstoredb.sql`. |
-| **Amazon S3 & CloudFront** | Lưu trữ tệp tĩnh, media và log với 3 buckets chuyên biệt; CloudFront CDN giảm tải băng thông truy cập gốc. |
-| **AWS Secrets Manager & ECR** | Lưu trữ an toàn DB credentials (tính phí theo secret/tháng) và lưu trữ Docker Images trên ECR repository. |
-| **AWS Lambda & Amazon SNS** | Tính phí theo số lượng yêu cầu (requests) và thời gian thực thi (execution time) khi trigger xử lý ảnh/thông báo. |
-| **Amazon CloudWatch** | Cấu hình thu thập log cho Fargate/Lambda và cảnh báo theo ngưỡng chi phí/hiệu năng. |
+| Dịch vụ AWS | Giả định dùng để ước tính | Chi phí dự kiến (USD/tháng) |
+| --- | --- | ---: |
+| **Amazon ECS Fargate** | 2 task chạy liên tục, mỗi task 0,5 vCPU và 1 GiB RAM. | $35–45 |
+| **Amazon RDS MySQL** | Instance nhỏ triển khai Multi-AZ, khoảng 20 GB lưu trữ. | $70–110 |
+| **Application Load Balancer** | 1 ALB hoạt động liên tục, mức sử dụng LCU thấp. | $20–35 |
+| **NAT Gateway** | 2 NAT Gateway cho hai AZ, lưu lượng xử lý thấp; S3 truy cập qua VPC Endpoint. | $85–120 |
+| **Amazon S3 & CloudFront** | 3 bucket, dung lượng và lưu lượng phân phối thấp. | $5–30 |
+| **AWS WAF** | 1 Web ACL và lưu lượng yêu cầu thấp. | $10–25 |
+| **Secrets Manager, ECR, CloudWatch, Route 53, Lambda & SNS** | Ít secret, image, log và lượt gọi; chưa gồm lưu lượng tăng đột biến. | $15–40 |
+| **Amazon Bedrock** | Thử nghiệm giới hạn; dự trù tối đa $50/tháng, tính theo mức sử dụng. | $0–50 |
+| **Tổng dự kiến** | Ước tính cho cấu hình và giả định nêu trên. | **$240–455** |
+
+Ước tính dùng tháng 730 giờ, không tính thuế, ưu đãi/free tier, phí hỗ trợ hoặc chi phí do lưu lượng vượt giả định. Đây là ngân sách tham khảo, không phải báo giá; cần nhập cấu hình triển khai và mức sử dụng thực tế vào [AWS Pricing Calculator](https://calculator.aws/) để có dự toán cập nhật. Nên thiết lập AWS Budgets và cảnh báo chi phí trước khi triển khai.
 
 ---
 
@@ -171,3 +176,11 @@ Sau khi hoàn thành triển khai dự án RakiBookery, hệ thống dự kiến
 [2]: [Amazon ECS Documentation](https://docs.aws.amazon.com/ecs/)
 
 [3]: [AWS Secrets Manager Developer Guide](https://docs.aws.amazon.com/secretsmanager/)
+
+[4]: [AWS Pricing Calculator](https://calculator.aws/)
+
+[5]: [Amazon ECS Pricing](https://aws.amazon.com/ecs/pricing/)
+
+[6]: [Amazon RDS for MySQL Pricing](https://aws.amazon.com/rds/mysql/pricing/)
+
+[7]: [Amazon VPC Pricing](https://aws.amazon.com/vpc/pricing/)

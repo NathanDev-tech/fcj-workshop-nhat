@@ -55,7 +55,7 @@ Prior to implementing this proposal, the RakiBookery project only existed as app
 
 #### Overall Architecture
 
-![AWS Diagram](/fcj-workshop-nhat/images/5-Workshop/5.1-Workshop-overview/aws_diagram.jpg)
+![AWS Diagram](/images/5-Workshop/5.1-Workshop-overview/aws_diagram.jpg)
 The deployment architecture is built across two Availability Zones to improve high availability:
 
 * **Domain Name & Entry Protection (Edge & Security)**
@@ -102,7 +102,7 @@ The deployment architecture is built across two Availability Zones to improve hi
 
 #### Service Connection Architecture
 
-![AWS Diagram](/fcj-workshop-nhat/images/5-Workshop/5.1-Workshop-overview/aws_diagram2.jpg)
+![AWS Diagram](/images/5-Workshop/5.1-Workshop-overview/aws_diagram2.jpg)
 
 - Users access the application through the Internet Gateway and Application Load Balancer (ALB).
 - The frontend and backend are packaged into containers and run on Amazon ECS Fargate inside the ECS Cluster.
@@ -134,16 +134,21 @@ The deployment architecture is built across two Availability Zones to improve hi
 
 ### 5. Estimated Budget
 
-The system optimizes costs based on the **AWS Pay-As-You-Go** and **Serverless** model, maximizing the use of service free tiers in the Singapore Region (`ap-southeast-1`).
+The system uses the **AWS Pay-As-You-Go** model in the Singapore Region (`ap-southeast-1`). The table below is a preliminary monthly estimate for continuous operation across two AZs with low traffic; actual costs depend on configuration and usage.
 
-| AWS Service | Configuration & Role in Architecture |
-| --- | --- |
-| **Amazon ECS Fargate** | Runs the PHP backend container based on actual Task Definition resource requirements, optimizing idle costs. |
-| **Amazon RDS MySQL** | Provision an RDS instance in a Private Subnet with appropriate storage capacity for `bookstoredb.sql`. |
-| **Amazon S3 & CloudFront** | Store static files, media, and logs with 3 dedicated buckets; CloudFront CDN reduces origin bandwidth load. |
-| **AWS Secrets Manager & ECR** | Securely store DB credentials (charged per secret/month) and store Docker Images on the ECR repository. |
-| **AWS Lambda & Amazon SNS** | Charged per number of requests and execution time when triggering image processing/notification events. |
-| **Amazon CloudWatch** | Configure log collection for Fargate/Lambda and set alerts based on cost/performance thresholds. |
+| AWS Service | Estimation assumptions | Estimated cost (USD/month) |
+| --- | --- | ---: |
+| **Amazon ECS Fargate** | 2 continuously running tasks, each with 0.5 vCPU and 1 GiB memory. | $35–45 |
+| **Amazon RDS MySQL** | Small Multi-AZ instance with approximately 20 GB of storage. | $70–110 |
+| **Application Load Balancer** | 1 continuously running ALB with low LCU usage. | $20–35 |
+| **NAT Gateway** | 2 NAT Gateways across two AZs with low data processing; S3 accessed through a VPC Endpoint. | $85–120 |
+| **Amazon S3 & CloudFront** | 3 buckets with low storage and data delivery volumes. | $5–30 |
+| **AWS WAF** | 1 Web ACL and low request volume. | $10–25 |
+| **Secrets Manager, ECR, CloudWatch, Route 53, Lambda & SNS** | Low secret, image, log, and invocation volumes; excludes traffic spikes. | $15–40 |
+| **Amazon Bedrock** | Limited experimentation; budget up to $50/month, usage-based. | $0–50 |
+| **Estimated total** | Estimate for the configuration and assumptions above. | **$240–455** |
+
+The estimate assumes 730 hours per month and excludes taxes, discounts/free tier, support fees, and costs from traffic beyond the assumptions. It is a planning estimate, not a quote; enter the actual deployment configuration and usage into the [AWS Pricing Calculator](https://calculator.aws/) for an updated estimate. Set up AWS Budgets and cost alerts before deployment.
 
 ---
 
@@ -177,3 +182,11 @@ Upon completion of the RakiBookery project deployment, the system is expected to
 [2]: [Amazon ECS Documentation](https://docs.aws.amazon.com/ecs/)
 
 [3]: [AWS Secrets Manager Developer Guide](https://docs.aws.amazon.com/secretsmanager/)
+
+[4]: [AWS Pricing Calculator](https://calculator.aws/)
+
+[5]: [Amazon ECS Pricing](https://aws.amazon.com/ecs/pricing/)
+
+[6]: [Amazon RDS for MySQL Pricing](https://aws.amazon.com/rds/mysql/pricing/)
+
+[7]: [Amazon VPC Pricing](https://aws.amazon.com/vpc/pricing/)
