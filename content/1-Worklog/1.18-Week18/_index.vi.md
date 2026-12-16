@@ -8,11 +8,11 @@ pre: " <b> 1.18. </b> "
 
 ### Mục tiêu tuần 18:
 
-- Ôn tập quy trình bảo vệ và khôi phục dữ liệu bằng AWS Backup, bao gồm Backup Plan, Backup Vault, thông báo và kiểm tra Restore.
-- Tìm hiểu AWS Security Hub và cách tập trung các phát hiện bảo mật, đánh giá hệ thống theo các tiêu chuẩn bảo mật.
-- Tìm hiểu quy trình đóng gói và triển khai ứng dụng bằng Docker, từ môi trường local đến máy chủ EC2.
-- Phân biệt cách triển khai ứng dụng bằng Docker Image trực tiếp và bằng Docker Compose.
-- Tìm hiểu cách lưu trữ và phân phối Docker Image bằng Amazon ECR hoặc Docker Hub.
+* Ôn tập quy trình bảo vệ và khôi phục dữ liệu bằng AWS Backup, bao gồm Backup Plan, Backup Vault, thông báo và kiểm tra Restore.
+* Tìm hiểu AWS Security Hub và cách tập trung các phát hiện bảo mật, đánh giá hệ thống theo các tiêu chuẩn bảo mật.
+* Tìm hiểu quy trình đóng gói và triển khai ứng dụng bằng Docker, từ môi trường local đến máy chủ EC2.
+* Phân biệt cách triển khai ứng dụng bằng Docker Image trực tiếp và bằng Docker Compose.
+* Tìm hiểu cách lưu trữ và phân phối Docker Image bằng Amazon ECR hoặc Docker Hub.
 
 ### Các công việc đã làm trong tuần này:
 

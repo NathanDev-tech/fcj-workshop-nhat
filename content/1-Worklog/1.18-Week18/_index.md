@@ -8,11 +8,11 @@ pre: " <b> 1.18. </b> "
 
 ### Week 18 Objectives:
 
-- Review data protection and recovery workflows using AWS Backup, including Backup Plans, Backup Vaults, notifications, and Restore verification.
-- Learn AWS Security Hub and how to centralize security findings and assess the system against security standards.
-- Understand the process of packaging and deploying applications with Docker, from a local environment to an EC2 instance.
-- Distinguish between deploying with a Docker Image directly versus using Docker Compose.
-- Learn how to store and distribute Docker Images using Amazon ECR or Docker Hub.
+* Review data protection and recovery workflows using AWS Backup, including Backup Plans, Backup Vaults, notifications, and Restore verification.
+* Learn AWS Security Hub and how to centralize security findings and assess the system against security standards.
+* Understand the process of packaging and deploying applications with Docker, from a local environment to an EC2 instance.
+* Distinguish between deploying with a Docker Image directly versus using Docker Compose.
+* Learn how to store and distribute Docker Images using Amazon ECR or Docker Hub.
 
 ### Tasks completed this week:
 
